@@ -1,0 +1,11 @@
+{
+  "name": "mask-smart-academy",
+  "private": true,
+  "description": "Userscript que mejora la interfaz de programación de clases de Smart",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0"
+  }
+}

@@ -41,6 +41,8 @@ Las actualizaciones llegan solas: Tampermonkey revisa este repositorio periódic
 - `smart-mejorado.user.js` — el userscript (todo el código de la interfaz).
 - `android-app/` — prueba de app Android (WebView) que aplica el mismo script. En pausa.
 - `.github/workflows/build-apk.yml` — compila la app a mano desde la pestaña *Actions*.
+- `tests/` — pruebas con jsdom sobre HTML real de Smart anonimizado (`npm install && npm test`).
+- `CLAUDE.md` — contexto del proyecto para Claude Code.
 
 ## Publicar una nueva versión
 
