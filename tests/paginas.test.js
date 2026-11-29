@@ -198,17 +198,21 @@ test('Red de seguridad: si algo falla aparece el botón para ver la versión nor
   assert.ok(caja.querySelector('[data-a="normal"]'));
 });
 
-test('Botón de modo: "Modo Turbo/Alex" y "Modo clásico"', async () => {
+test('Interruptor de modo Turbo: uno solo, con estado encendido/apagado', async () => {
   let w = cargar('wv0527-programacion.html', 'wv0527.aspx');
   correr(w);
   await esperar(300);
-  assert.match(w.document.getElementById('smxInterruptor').textContent, /⚡ Modo Turbo\/Alex · cambiar a clásico/);
+  const sw = w.document.getElementById('smxInterruptor');
+  assert.strictEqual(sw.getAttribute('aria-checked'), 'true');
+  assert.match(sw.textContent, /Modo Turbo.*Encendido/);
+  assert.strictEqual(w.document.querySelectorAll('.smx-badge').length, 0, 'sin etiquetas extra');
   assert.strictEqual(w.document.getElementById('smxTanqueo'), null, 'sin enlace mientras no haya URL');
   w = cargar('wv0527-programacion.html', 'wv0527.aspx');
   w.localStorage.setItem('smxUiOff', '1');
   correr(w);
   await esperar(300);
-  assert.match(w.document.getElementById('smxInterruptor').textContent, /Modo clásico · activar Turbo/);
+  assert.strictEqual(w.document.getElementById('smxInterruptor').getAttribute('aria-checked'), 'false');
+  assert.match(w.document.getElementById('smxInterruptor').textContent, /Apagado/);
 });
 
 test('Ventanas: loader al abrir Programar y se quita cuando la ventana avisa que está lista', async () => {

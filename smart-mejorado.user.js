@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.20.0
+// @version      0.21.1
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -111,12 +111,27 @@ function smxPrincipal() {
         border: 'none', padding: '8px 14px', borderRadius: '999px', cursor: 'pointer', textDecoration: 'none',
         font: '600 12px system-ui, sans-serif', boxShadow: '0 2px 8px rgba(0,0,0,.25)'
       };
+      // Un solo interruptor, tipo switch: se nota si el modo Turbo está prendido o apagado
       const b = document.createElement('button');
       b.type = 'button';
       b.id = 'smxInterruptor';
-      b.textContent = UI_OFF ? '🐢 Modo clásico · activar Turbo' : '⚡ Modo Turbo/Alex · cambiar a clásico';
-      b.title = UI_OFF ? 'Volver a la interfaz Turbo' : 'Ver Smart como siempre (modo clásico)';
-      Object.assign(b.style, pill, { background: UI_OFF ? '#6b7280' : '#1f2937', color: '#fff' });
+      b.setAttribute('role', 'switch');
+      b.setAttribute('aria-checked', String(!UI_OFF));
+      b.title = UI_OFF ? 'Prender el modo Turbo' : 'Apagar el modo Turbo (ver Smart como siempre)';
+      b.innerHTML =
+        `<span style="font-size:14px">${UI_OFF ? '🐢' : '⚡'}</span>` +
+        `<span style="display:flex;flex-direction:column;line-height:1.15;text-align:left">` +
+          `<b style="font-size:12px">Modo Turbo</b>` +
+          `<small style="font-size:11px;font-weight:600;opacity:.85">${UI_OFF ? 'Apagado · versión clásica' : 'Encendido'}</small></span>` +
+        `<span aria-hidden="true" style="position:relative;flex:none;width:38px;height:22px;border-radius:999px;` +
+          `background:${UI_OFF ? '#d1d5db' : '#34c759'};transition:background .2s">` +
+          `<span style="position:absolute;top:3px;left:${UI_OFF ? '3px' : '19px'};width:16px;height:16px;border-radius:50%;` +
+          `background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span>`;
+      Object.assign(b.style, pill, {
+        display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 10px 7px 12px',
+        background: UI_OFF ? '#fff' : '#1f2937', color: UI_OFF ? '#374151' : '#fff',
+        border: UI_OFF ? '2px solid #d1d5db' : '2px solid #1f2937'
+      });
       b.addEventListener('click', () => {
         try {
           if (UI_OFF) localStorage.removeItem('smxUiOff');
@@ -165,18 +180,8 @@ function smxPrincipal() {
     document.head.appendChild(s);
   }
 
-  function marcaActiva(texto) {
-    const b = document.createElement('div');
-    b.className = 'smx-badge';
-    b.textContent = texto;
-    Object.assign(b.style, {
-      position: 'fixed', bottom: '12px', right: '12px', zIndex: 99999,
-      background: '#1f2937', color: '#fff', padding: '6px 12px',
-      borderRadius: '999px', font: '600 12px system-ui, sans-serif',
-      opacity: '.9', pointerEvents: 'none'
-    });
-    document.body.appendChild(b);
-  }
+  // Antes era una etiqueta visible en cada pantalla; confundía junto al interruptor. Ahora solo consola.
+  function marcaActiva(texto) { console.log('[Smart UI]', texto); }
 
   const FUENTE_CSS = `@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');`;
 
@@ -314,7 +319,7 @@ function smxPrincipal() {
   if (window.top === window) {
     const fijar = (el, props) => Object.entries(props).forEach(([k, v]) => el.style.setProperty(k, v, 'important'));
     const ajustarPopups = () => {
-      if (window.innerWidth > 760) return;
+      const movil = window.innerWidth <= 760;
       // Estructura real (vista en Firefox Android):
       // body > div#gxp0_b.gx-popup (absolute, left/top en línea)
       //          > div#gxp0_t.gx-popup-header + div#gxp0_c.gx-popup-content > iframe#gxp0_ifrm
@@ -323,11 +328,19 @@ function smxPrincipal() {
         const borde = ifr.closest('.gx-popup');
         const contenido = ifr.closest('.gx-popup-content') || ifr.parentElement;
         if (!borde) return;
-        fijar(borde, {
+        if (movil) fijar(borde, {
           position: 'fixed', left: '0', top: '0', right: '0', bottom: '0',
           width: '100%', height: '100%', 'max-width': '100%', 'max-height': '100%',
           margin: '0', transform: 'none', 'border-radius': '0', 'box-sizing': 'border-box',
-          display: 'flex', 'flex-direction': 'column'
+          display: 'flex', 'flex-direction': 'column', 'box-shadow': 'none'
+        });
+        // PC: ventana grande, centrada, con bordes redondeados (Smart la dejaba angosta)
+        else fijar(borde, {
+          position: 'fixed', left: '50%', top: '4vh', right: 'auto', bottom: 'auto',
+          width: 'min(1120px, 94vw)', height: '92vh', 'max-width': '94vw', 'max-height': '92vh',
+          margin: '0', transform: 'translateX(-50%)', 'border-radius': '20px', 'box-sizing': 'border-box',
+          display: 'flex', 'flex-direction': 'column', overflow: 'hidden', background: '#f5f2ee',
+          'box-shadow': '0 30px 80px rgba(17,24,39,.35)', border: 'none', padding: '0'
         });
         fijar(contenido, {
           position: 'relative', left: '0', top: '0', width: '100%', height: 'auto',
@@ -562,6 +575,19 @@ function smxPrincipal() {
 
       ${CSS_COMUN}
       .smx-wrap { padding: 0 0 4px; max-width: 760px; }
+      .smx-res-tit { display: none; font-size: 17px; font-weight: 700; color: #1f2937; margin-bottom: 14px; }
+      .smx-sum-clase { grid-column: 1 / -1; }
+      /* PC: opciones a la izquierda y resumen fijo a la derecha */
+      @media (min-width: 900px) {
+        .smx-wrap { max-width: 1100px; }
+        .smx-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 18px; align-items: start; padding: 16px 24px 0; }
+        .smx-cuerpo > * { grid-column: 1; }
+        .smx-cuerpo > .smx-c-res { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 76px; }
+        .smx-res-tit { display: block; }
+        .smx-c-res .smx-sum { grid-template-columns: 1fr; }
+        .smx-hours { grid-template-columns: repeat(4, 1fr); }
+        .smx-bar { padding: 14px 24px; }
+      }
       .smx-cuerpo { padding: 12px 14px 0; }
       .smx-card { background: #fff; border: 1px solid #ece7e1; border-radius: 18px; padding: 20px 22px; margin-bottom: 14px; }
       .smx-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -686,8 +712,10 @@ function smxPrincipal() {
         <div class="smx-hours" id="smxHours"></div>
         <div class="smx-foot">Cada clase dura 1 h 30 min.</div>
       </div>
-      <div class="smx-card">
+      <div class="smx-card smx-c-res">
+        <div class="smx-res-tit">Resumen</div>
         <div class="smx-sum">
+          <div class="smx-sum-clase"><span>Clase</span><b id="smxSumClase">—</b></div>
           <div><span>Sede</span><b id="smxSumSede">—</b></div>
           <div><span>Día</span><b id="smxSumDia">—</b></div>
           <div><span>Hora</span><b id="smxSumHora">—</b></div>
@@ -848,6 +876,7 @@ function smxPrincipal() {
     /* ---------- Resumen y confirmar ---------- */
     function pintarResumen() {
       $('smxSumSede').textContent = nombreSede(selSede.value) || '—';
+      $('smxSumClase').textContent = ls.get('smxClaseElegida') || '—';
       const o = selDia.options[selDia.selectedIndex];
       const f = o && fechaDe(o.text);
       $('smxSumDia').textContent = f ? `${['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}` : '—';
@@ -1037,6 +1066,12 @@ function smxPrincipal() {
       .smx-clase.off .radio { border-color: #e5e7eb; background: #f3f1ee; }
       .smx-clase.off:hover { border-color: #e5e7eb; }
       .smx-vacio { color: #6b7280; font-size: 14px; padding: 6px 0; }
+      @media (min-width: 900px) {
+        body { padding-left: 24px !important; padding-right: 24px !important; }
+        .smx-card, .smx-filtro { max-width: 1040px; }
+        .smx-clases { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+        .smx-bar { margin: 0 -24px 4px; padding: 14px 24px; }
+      }
       /* Tomadas: solo para ver */
       .smx-clase.ver { cursor: default; background: #fafaf9; }
       .smx-clase.ver:hover { border-color: #e5e7eb; }
@@ -1448,6 +1483,40 @@ function smxPrincipal() {
         background: #1f2937; color: #fff; padding: 8px 14px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
       body:not(.smx-orig) .smx-volver { display: none; }
 
+      /* Menú lateral: solo en PC */
+      .smx-side { display: none; }
+      @media (min-width: 900px) {
+        .smx-home { max-width: none; display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; padding-bottom: 0; }
+        .smx-side { display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh;
+          background: #c91312; padding: 20px 16px 80px; box-sizing: border-box; }
+        .smx-side-logo { height: 64px; overflow: hidden; border-radius: 12px; }
+        .smx-side-logo img { height: 64px; width: auto; display: block; }
+        .smx-side nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+        .smx-side nav button { display: flex; align-items: center; gap: 12px; border: none; background: none; color: #fff;
+          font-size: 15px; font-weight: 500; padding: 12px 14px; border-radius: 12px; cursor: pointer; text-align: left; }
+        .smx-side nav button svg { width: 20px; height: 20px; flex: none; }
+        .smx-side nav button:hover { background: rgba(255,255,255,.12); }
+        .smx-side nav button.act { background: #fff; color: ${ROJO}; font-weight: 600; }
+        .smx-side-user { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.14); border-radius: 16px; padding: 12px; color: #fff; }
+        .smx-side-user .av { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #a3c23a; color: #1f2937;
+          display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+        .smx-side-user div { flex: 1; min-width: 0; }
+        .smx-side-user b { display: block; font-size: 14px; }
+        .smx-side-user div button { background: none; border: none; color: #fff; font-size: 12px; text-decoration: underline; padding: 0; cursor: pointer; opacity: .9; }
+        .smx-side-user .salir { background: none; border: none; color: #fff; cursor: pointer; padding: 4px; }
+        .smx-side-user .salir svg { width: 20px; height: 20px; }
+        .smx-main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-content: start;
+          padding: 32px 32px 90px; max-width: 1180px; }
+        .smx-top, .smx-acc { display: none; }
+        .smx-saludo { grid-column: 1 / -1; margin: 0; color: #1f2937; }
+        .smx-saludo h1 { color: #1f2937; font-size: 30px; }
+        .smx-saludo p { color: #6b7280; font-size: 14px; }
+        .smx-hc { margin: 0; }
+        #smxPorProg { grid-column: 1 / -1; }
+        .smx-sec { margin: 6px 0 10px; }
+        .smx-item { margin: 0 0 8px; width: 100%; }
+      }
+
       /* Carga automática: la ventana de Smart se abre por debajo, sin verse */
       body.smx-cargando .gx-popup, body.smx-cargando .gx-mask { opacity: 0 !important; pointer-events: none !important; }
       .smx-carga { position: fixed; inset: 0; z-index: 100002; background: #f5f2ee; display: flex; flex-direction: column;
@@ -1520,7 +1589,22 @@ function smxPrincipal() {
       const home = document.createElement('div');
       home.className = 'smx-home';
       const banner = $id('IMAGE1')?.getAttribute('src') || '';
+      const iniciales = ((palabras[2] || palabras[0] || '')[0] || '') + ((palabras[0] || '')[0] || '');
+      const corto = [palabras[2] || '', palabras[0] || ''].filter(Boolean).map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
       home.innerHTML = `
+        <aside class="smx-side">
+          <div class="smx-side-logo">${banner ? `<img src="${banner}" alt="Academia de Idiomas Smart">` : ''}</div>
+          <nav>
+            <button type="button" class="act">${ICO.casa}Inicio</button>
+            <button type="button" id="smxNavProg">${ICO.prog}Programar clase</button>
+            <button type="button" id="smxNavHor">${ICO.reloj}Mi horario</button>
+            <button type="button" id="smxNavPlan">${ICO.libro}Plan de estudios</button>
+          </nav>
+          <div class="smx-side-user"><span class="av">${iniciales.toUpperCase()}</span>
+            <div><b>${corto}</b><button type="button" id="smxNavMenu">Menú de Smart</button></div>
+            <button type="button" class="salir" id="smxNavSalir" title="Salir" aria-label="Salir">${ICO.salir}</button></div>
+        </aside>
+        <div class="smx-main">
         <div class="smx-top">
           <div class="smx-logo">${banner ? `<img src="${banner}" alt="Academia de Idiomas Smart">` : ''}</div>
           <div class="smx-iconos">
@@ -1538,7 +1622,8 @@ function smxPrincipal() {
         ${niveles.length ? `<div class="smx-hc"><div class="smx-hc-cab"><h3 style="margin:0;font-size:17px">Tu plan</h3>
           <span style="font-size:12px;color:#6b7280">${codPlan}${horas ? ` · ${horas} h` : ''}</span></div>
           <div class="smx-plan-niv" id="smxNiveles"></div></div>` : ''}
-        <div id="smxPorProg"></div>`;
+        <div id="smxPorProg"></div>
+        </div>`;
       const volver = document.createElement('button');
       volver.type = 'button'; volver.className = 'smx-volver'; volver.textContent = '← Volver al inicio';
       volver.addEventListener('click', () => document.body.classList.remove('smx-orig'));
@@ -1551,6 +1636,11 @@ function smxPrincipal() {
       $h('smxAccProg').addEventListener('click', e => abrirProgramar(e.currentTarget));
       $h('smxAccHor').addEventListener('click', () => abrirOriginal('BUTTON2'));
       $h('smxAccPlan').addEventListener('click', () => abrirOriginal('BUTTON7'));
+      $h('smxNavProg').addEventListener('click', e => abrirProgramar(e.currentTarget));
+      $h('smxNavHor').addEventListener('click', () => abrirOriginal('BUTTON2'));
+      $h('smxNavPlan').addEventListener('click', () => abrirOriginal('BUTTON7'));
+      $h('smxNavMenu').addEventListener('click', () => clicReal($id('IMAGE3')));
+      $h('smxNavSalir').addEventListener('click', () => clicReal($id('SALIR')));
 
       /* ---------- Próxima clase / última tomada (desde smxResumen) ---------- */
       const DIAS3 = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];

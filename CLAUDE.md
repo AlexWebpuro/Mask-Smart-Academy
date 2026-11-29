@@ -62,10 +62,11 @@ Ojo: en `wv0614a` hay **dos** elementos con id `vDIA` (un select y un input esco
   seleccionada).
 - El sistema cierra a las 10 p. m. (no se puede probar en vivo de noche).
 
-## Qué hace hoy el script (v0.20.0)
+## Qué hace hoy el script (v0.21.1)
 
-1. **Modo Turbo / clásico**: botón abajo a la izquierda (`localStorage.smxUiOff`). Red de seguridad:
-   si algo falla (`smxSeguro`/`smxFallo`) sale una tarjeta con "Cambiar a modo clásico".
+1. **Modo Turbo / clásico**: un solo interruptor tipo switch abajo a la izquierda (encendido/apagado,
+   `localStorage.smxUiOff`). No hay más etiquetas en pantalla (`marcaActiva` solo escribe en consola).
+   Red de seguridad: si algo falla (`smxSeguro`/`smxFallo`) sale una tarjeta con "Cambiar a modo clásico".
 2. **Viewport**: el script corre en `document-start` y pone `<meta viewport>` antes de pintar
    (si se pone tarde, Firefox Android queda con zoom 2×–6×).
 3. **Menú** → salta solo a Programación (una vez por pestaña; `sessionStorage.smartAutoProg`).
@@ -82,10 +83,12 @@ Ojo: en `wv0614a` hay **dos** elementos con id `vDIA` (un select y un input esco
    `festivosCO`), horas, resumen y "Confirmar clase". Sábado ≥ 4 p. m. y domingo: no se programa
    (`programacionCerrada`). Recuerda sede y hora habituales (`smxSede`, `smxHora`).
 7. **Al confirmar** → panel "¡Clase programada!" con calendario y cómo llegar (`smxReserva`).
-8. **Ventanas** → a pantalla completa en celular (`.gx-popup` > `.gx-popup-content` > iframe),
+8. **PC (≥ 900 px)** → inicio con menú lateral rojo; ventanas de Smart grandes y centradas; clases en
+   cuadrícula; selección de sede/día/hora con resumen fijo a la derecha.
+9. **Ventanas** → a pantalla completa en celular (`.gx-popup` > `.gx-popup-content` > iframe),
    barra con ✕ (usa "Regresar"), loader mientras abren (`smxLoaderModal`/`smxModalListo`) y
    esqueletos con brillo mientras Smart recarga.
-9. **Pruebas en el celular**: Firefox Android por USB; `adb reverse tcp:8080` + servidor local para
+10. **Pruebas en el celular**: Firefox Android por USB; `adb reverse tcp:8080` + servidor local para
    instalar el script sin subirlo, y el protocolo de depuración de Firefox
    (`adb forward tcp:6000 localabstract:org.mozilla.firefox/firefox-debugger-socket`) para leer la
    página. Para fijar la hora en pruebas: `window.smxAhora`.
