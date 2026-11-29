@@ -62,22 +62,33 @@ Ojo: en `wv0614a` hay **dos** elementos con id `vDIA` (un select y un input esco
   seleccionada).
 - El sistema cierra a las 10 p. m. (no se puede probar en vivo de noche).
 
-## Qué hace hoy el script (v0.16.0)
+## Qué hace hoy el script (v0.20.0)
 
-1. **Interruptor** abajo a la izquierda (`localStorage.smxUiOff`) para ver la UI original.
-2. **Menú** → salta solo a Programación (una vez por pestaña; `sessionStorage.smartAutoProg`).
-3. **Programación** → botón "+ Programar clase" que selecciona el plan e inicia.
-4. **Programar clases** → tabla escondida; select con las próximas 5 "Clase N"
-   (`MAX`, `SOLO_CLASES`), chips tipo YouTube para el filtro, verificación antes de Asignar.
-   Guarda la clase elegida en `localStorage.smxClaseElegida`.
-5. **Selección de clases** → buscador de sedes (`SEDES_INFO` listo para direcciones/coordenadas),
-   días como botones, horas en cuadrícula, resumen y "Confirmar clase". Recuerda sede y hora
-   habituales (`smxSede`, `smxHora`).
-6. **Al confirmar** → panel "¡Clase programada!" en la ventana principal con Google Calendar, `.ics`
-   (recordatorio 1 h antes), Google Maps, Waze y "Copiar destino" para Didi/taxi
-   (`localStorage.smxReserva`). Bogotá = UTC-5 fijo.
-7. **Celular** → meta viewport, CSS `@media (max-width: 760px)` y ventanas emergentes a pantalla
-   completa (deducido sin ver el HTML del contenedor del popup: puede requerir ajustes).
+1. **Modo Turbo / clásico**: botón abajo a la izquierda (`localStorage.smxUiOff`). Red de seguridad:
+   si algo falla (`smxSeguro`/`smxFallo`) sale una tarjeta con "Cambiar a modo clásico".
+2. **Viewport**: el script corre en `document-start` y pone `<meta viewport>` antes de pintar
+   (si se pone tarde, Firefox Android queda con zoom 2×–6×).
+3. **Menú** → salta solo a Programación (una vez por pestaña; `sessionStorage.smartAutoProg`).
+4. **Programación = inicio** (TABLE1 original fuera de pantalla): saludo, documento, tarjeta
+   "Próxima clase" (o "Última clase tomada"), accesos Programar/Horario/Plan de estudios, niveles del
+   plan y "Por programar" (solo "Clase N"). Datos de `localStorage.smxResumen` (clase, fecha, hora,
+   sede; nunca nombre ni documento). Si tiene más de 10 min, **carga automática**: pantalla de carga,
+   abre "Programar clases" por debajo (`sessionStorage.smxAuto`), revisa y se cierra sola.
+5. **Programar clases** → tarjetas (no select) con las próximas 5 "Clase N"; filtro de estado en
+   recuadro; Tomadas solo lectura; al abrir revisa Programadas y la última página de Tomadas
+   (`sondear`). Quiz pendiente: aviso solo si lo siguiente pendiente (sin Smart Zone) es un quiz;
+   las clases posteriores salen bloqueadas (provisional, `ES_QUIZ`).
+6. **Selección de clases** → buscador de sedes, días (domingos y festivos de Colombia cerrados,
+   `festivosCO`), horas, resumen y "Confirmar clase". Sábado ≥ 4 p. m. y domingo: no se programa
+   (`programacionCerrada`). Recuerda sede y hora habituales (`smxSede`, `smxHora`).
+7. **Al confirmar** → panel "¡Clase programada!" con calendario y cómo llegar (`smxReserva`).
+8. **Ventanas** → a pantalla completa en celular (`.gx-popup` > `.gx-popup-content` > iframe),
+   barra con ✕ (usa "Regresar"), loader mientras abren (`smxLoaderModal`/`smxModalListo`) y
+   esqueletos con brillo mientras Smart recarga.
+9. **Pruebas en el celular**: Firefox Android por USB; `adb reverse tcp:8080` + servidor local para
+   instalar el script sin subirlo, y el protocolo de depuración de Firefox
+   (`adb forward tcp:6000 localabstract:org.mozilla.firefox/firefox-debugger-socket`) para leer la
+   página. Para fijar la hora en pruebas: `window.smxAhora`.
 
 Estilo visual: rojo Smart `#c8161d` (oscuro `#a8141b`), fondo `#f5f2ee`, verde suave `#eef5d9` /
 `#4d6b12` para etiquetas, tipografía Poppins. Todo prefijado `smx-` para no chocar con Smart.
@@ -99,7 +110,8 @@ sesión (`GXState`, `GX_AUTH_*`, `AJAX_SECURITY_TOKEN`).
 
 ## Pendientes / ideas
 
-- Afinar la vista de celular con capturas reales (sobre todo el contenedor de los popups).
+- Confirmar con Alex: nombre exacto del quiz/test y su estado; si el sábado es "no se programa desde las 4 p. m." o "no hay clases después de las 4 p. m.".
+- Probar en vivo Horario y Plan de estudios, y la tarjeta con una clase programada.
 - Llenar `SEDES_INFO` con direcciones y coordenadas → rutas exactas y, a futuro, sugerir la sede
   más cercana con la ubicación.
 - Opcional: mostrar más de 5 clases en los filtros Programadas/Tomadas.

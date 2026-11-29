@@ -2,33 +2,127 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { cargar, correr, esperar } = require('./helpers');
 
-test('Programación (wv0527): botón "+ Programar clase" selecciona el plan y presiona Iniciar', async () => {
+test('Programación (wv0527): "Programar" selecciona el plan y presiona Iniciar', async () => {
   const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
   let iniciado = false;
   w.document.getElementById('W0030BUTTON1').addEventListener('click', () => { iniciado = true; });
   correr(w);
   await esperar(400);
-  const btn = w.document.querySelector('.smx-prog-btn');
-  assert.ok(btn, 'debe existir el botón');
+  const btn = w.document.getElementById('smxAccProg');
+  assert.ok(btn, 'debe existir el botón Programar');
   btn.click();
   await esperar(600);
   assert.ok(iniciado, 'debe presionar Iniciar');
 });
 
-test('Programar clases (wv0613): select con 5 clases "Clase N" y chips de filtro', async () => {
-  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+test('Inicio (wv0527): saludo, próxima clase, plan y por programar', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  w.localStorage.setItem('smxResumen', JSON.stringify({
+    ts: Date.now(), tsProg: Date.now(), nivel: 'INGA2',
+    programadas: [{ clase: 'Clase 20', fecha: '2026-11-21', hora: '06:00', sede: 'Fiesta Suba' }],
+    ultimaTomada: { clase: 'Clase 19', fecha: '2026-11-18', hora: '18:00', sede: 'Fiesta Suba' },
+    pendientes: [{ nro: 120, desc: 'Smart Zone – A2' }, { nro: 123, desc: 'Clase 21' }]
+  }));
   correr(w);
   await esperar(400);
   const d = w.document;
-  const opciones = [...d.getElementById('smxClase').options].map(o => o.text);
-  assert.strictEqual(opciones.length, 5);
-  assert.ok(opciones.every(t => /Clase \d+/.test(t)), opciones.join(', '));
+  assert.ok(/^Hola, /.test(d.querySelector('.smx-saludo h1').textContent));
+  const prox = d.getElementById('smxProxima').textContent;
+  assert.ok(/Próxima clase/.test(prox) && /Mañana/.test(prox) && /6:00 a\. m\. – 7:30 a\. m\./.test(prox) && /Clase 20 · Sede Fiesta Suba/.test(prox), prox);
+  assert.ok(d.querySelector('.smx-niv.act') && d.querySelector('.smx-niv.act').textContent === 'A2');
+  const items = [...d.querySelectorAll('#smxPorProg .smx-item')].map(b => b.querySelector('b').textContent);
+  assert.deepStrictEqual(items, ['Clase 21'], 'sin Smart Zone');
+  assert.ok(d.getElementById('smxCasa') && d.getElementById('smxSalir'));
+});
+
+test('Inicio (wv0527): sin programadas muestra la última clase tomada', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  w.localStorage.setItem('smxResumen', JSON.stringify({
+    ts: Date.now(), tsProg: Date.now(), programadas: [{ clase: 'Clase 18', fecha: '2026-11-10', hora: '06:00', sede: 'Fiesta Suba' }],
+    ultimaTomada: { clase: 'Clase 19', fecha: '2026-11-18', hora: '18:00', sede: 'Fiesta Suba' }
+  }));
+  correr(w);
+  await esperar(400);
+  const prox = w.document.getElementById('smxProxima').textContent;
+  assert.ok(/Última clase tomada/.test(prox) && /Clase 19/.test(prox), prox);
+});
+
+test('Inicio (wv0527): sin datos recientes, pantalla de carga y abre Programar por debajo', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.localStorage.removeItem('smxResumen');
+  let iniciado = false;
+  w.document.getElementById('W0030BUTTON1').addEventListener('click', () => { iniciado = true; });
+  correr(w);
+  await esperar(700);
+  const d = w.document;
+  assert.ok(d.querySelector('.smx-carga'), 'pantalla de carga');
+  assert.ok(d.body.classList.contains('smx-cargando'), 'la ventana de Smart se abre sin verse');
+  assert.ok(iniciado, 'abre Programar por debajo');
+  w.smxFinCarga(); // lo que hace la ventana "Programar clases" al terminar
+  await esperar(400);
+  assert.strictEqual(d.querySelector('.smx-carga'), null);
+  assert.ok(!d.body.classList.contains('smx-cargando'));
+  w.close();
+});
+
+test('Programar clases (wv0613): lista de clases (sin select nativo), chips y aviso del quiz', async () => {
+  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+  w.smxAhora = '2026-11-20T10:00'; // viernes en la mañana
+  correr(w);
+  await esperar(400);
+  const d = w.document;
+  assert.strictEqual(d.querySelector('select#smxClase'), null, 'ya no hay select nativo');
+  const items = [...d.querySelectorAll('.smx-clase')];
+  assert.strictEqual(items.length, 5);
+  assert.ok(items.every(b => /Clase \d+/.test(b.querySelector('b').textContent)));
+  // En el plan: Clase 36 → Quiz Units 7·8 → Clase 37…: solo la 36 se puede elegir
+  assert.ok(items[0].classList.contains('sel'), 'Clase 36 elegida');
+  assert.ok(items.slice(1).every(b => b.classList.contains('off')), 'las clases después del quiz quedan bloqueadas');
+  assert.strictEqual(d.getElementById('smxAvisoQuiz'), null, 'lo siguiente es la Clase 36, no el quiz: sin aviso');
+  assert.ok(d.querySelector('.smx-filtro') && /Estado de tus clases/.test(d.querySelector('.smx-filtro').textContent));
+  items[2].click(); // bloqueada: no cambia la elección
+  await esperar(50);
+  assert.ok(items[0].classList.contains('sel'));
+  assert.ok(d.querySelector('.smx-bar button[aria-label="Cerrar"]'), 'barra con ✕');
   const chips = [...d.querySelectorAll('.smx-chip')].map(c => c.textContent);
   assert.deepStrictEqual(chips, ['Pendientes', 'Programadas', 'Tomadas', 'Todas']);
-  chips && d.querySelectorAll('.smx-chip')[1].click();
+  d.querySelectorAll('.smx-chip')[1].click();
   await esperar(100);
   assert.strictEqual(d.getElementById('vTPEAPROBO').value, '3');
   assert.strictEqual(d.querySelector('.smx-title').textContent, 'Tus clases programadas');
+});
+
+test('Programar clases (wv0613): si lo siguiente pendiente es un quiz, aviso jerárquico', async () => {
+  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  // La Clase 36 ya se tomó → lo siguiente pendiente es el Quiz Units 7·8
+  w.document.querySelector('#Grid1ContainerTbl tr[data-gxrow="0004"] td[data-colindex="10"]').textContent = 'Tomada';
+  correr(w);
+  await esperar(400);
+  const quiz = w.document.getElementById('smxAvisoQuiz');
+  assert.ok(quiz && /Primero debes presentar el Quiz Units 7·8/.test(quiz.textContent), 'aviso del quiz');
+});
+
+test('Programar clases (wv0613): en Tomadas la lista es solo para ver', async () => {
+  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+  w.sessionStorage.setItem('smxFiltro', String(Date.now())); // que no cambie el filtro a Pendientes
+  w.document.getElementById('vTPEAPROBO').value = '1';
+  correr(w);
+  await esperar(400);
+  const d = w.document;
+  assert.ok(d.querySelectorAll('.smx-clase.ver').length > 0);
+  assert.strictEqual(d.querySelectorAll('.smx-clase .radio, .smx-clase.sel').length, 0, 'nada para elegir');
+  assert.ok(d.body.classList.contains('smx-ver'), 'Asignar y Cancelar escondidos');
+});
+
+test('Programar clases (wv0613): sábado desde las 4 p. m. avisa que no se puede programar', async () => {
+  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+  w.smxAhora = '2026-11-21T16:05'; // sábado
+  correr(w);
+  await esperar(400);
+  assert.ok(w.document.getElementById('smxAvisoHora'), 'aviso de horario cerrado');
 });
 
 test('Selección de clases (wv0614a): días, horas, confirmar y panel de éxito', async () => {
@@ -36,6 +130,7 @@ test('Selección de clases (wv0614a): días, horas, confirmar y panel de éxito'
   let confirmado = false;
   w.document.getElementById('BUTTON1').addEventListener('click', () => { confirmado = true; });
   w.localStorage.setItem('smxClaseElegida', 'Clase 36');
+  w.smxAhora = '2026-11-20T10:00';
   correr(w);
   await esperar(500);
   const d = w.document;
@@ -62,4 +157,80 @@ test('Interruptor: con la UI apagada no se modifica la página', async () => {
   correr(w);
   await esperar(300);
   assert.strictEqual(w.document.querySelector('.smx-wrap'), null);
+});
+
+test('Selección de clases (wv0614a): domingos y festivos se ven cerrados y no se pueden elegir', async () => {
+  const w = cargar('wv0614a-seleccion.html', 'wv0614a.aspx');
+  w.smxAhora = '2026-12-07T10:00'; // lunes
+  const opts = w.document.querySelector('select#vDIA').options;
+  opts[0].text = 'Lunes 07/12/26'; opts[1].text = 'Martes 08/12/26'; // 8 de diciembre: festivo
+  correr(w);
+  await esperar(500);
+  const d = w.document;
+  const dias = [...d.querySelectorAll('.smx-day')];
+  assert.ok(!dias[0].classList.contains('off'));
+  assert.ok(dias[1].classList.contains('off') && /Festivo/.test(dias[1].textContent));
+  assert.ok(/no abre domingos ni festivos/.test(d.getElementById('smxAvisoDia').textContent));
+  dias[1].click();
+  await esperar(100);
+  assert.strictEqual(d.querySelector('select#vDIA').value, opts[0].value, 'no cambia a un día cerrado');
+});
+
+test('Selección de clases (wv0614a): domingo no deja confirmar', async () => {
+  const w = cargar('wv0614a-seleccion.html', 'wv0614a.aspx');
+  w.smxAhora = '2026-11-22T09:00'; // domingo
+  correr(w);
+  await esperar(500);
+  const d = w.document;
+  assert.ok(d.getElementById('smxAvisoHora'));
+  d.querySelectorAll('.smx-hour')[0].click();
+  await esperar(100);
+  assert.ok(d.getElementById('smxConfirm').disabled, 'Confirmar deshabilitado');
+});
+
+test('Red de seguridad: si algo falla aparece el botón para ver la versión normal', async () => {
+  const w = cargar('wv0614a-seleccion.html', 'wv0614a.aspx');
+  w.MutationObserver = function () { throw new Error('roto a propósito'); };
+  correr(w);
+  await esperar(400);
+  const caja = w.document.getElementById('smxFallo');
+  assert.ok(caja, 'aviso de fallo');
+  assert.ok(caja.querySelector('[data-a="normal"]'));
+});
+
+test('Botón de modo: "Modo Turbo/Alex" y "Modo clásico"', async () => {
+  let w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  correr(w);
+  await esperar(300);
+  assert.match(w.document.getElementById('smxInterruptor').textContent, /⚡ Modo Turbo\/Alex · cambiar a clásico/);
+  assert.strictEqual(w.document.getElementById('smxTanqueo'), null, 'sin enlace mientras no haya URL');
+  w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.localStorage.setItem('smxUiOff', '1');
+  correr(w);
+  await esperar(300);
+  assert.match(w.document.getElementById('smxInterruptor').textContent, /Modo clásico · activar Turbo/);
+});
+
+test('Ventanas: loader al abrir Programar y se quita cuando la ventana avisa que está lista', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  correr(w);
+  await esperar(400);
+  const d = w.document;
+  d.getElementById('smxAccProg').click();
+  await esperar(50);
+  const caja = d.querySelector('.smx-mload');
+  assert.ok(caja && !caja.hidden, 'loader visible');
+  assert.ok(/Abriendo tus clases/.test(caja.textContent));
+  w.smxModalListo();
+  await esperar(250);
+  assert.ok(caja.hidden, 'loader oculto');
+  w.close();
+});
+
+test('Programar clases (wv0613): al cambiar de filtro se ven esqueletos, no un texto suelto', async () => {
+  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+  correr(w);
+  await esperar(400);
+  w.document.querySelectorAll('.smx-chip')[1].click();
+  assert.ok(w.document.querySelectorAll('#smxClase .smx-skel').length >= 3);
 });

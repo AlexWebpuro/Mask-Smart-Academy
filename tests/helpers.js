@@ -18,6 +18,8 @@ function cargar(fixture, pagina) {
   w.document.body.style.opacity = '1';         // GeneXus muestra la página al terminar de cargar
   w.URL.createObjectURL = () => 'blob:prueba'; // jsdom no lo trae
   w.console.log = w.console.warn = () => {};
+  // La revisión de Programadas/Tomadas espera a que Smart redibuje la tabla (aquí no pasa): se da por hecha
+  w.localStorage.setItem('smxResumen', JSON.stringify({ tsProg: Date.now() }));
   w.document.addEventListener('click', e => {
     const tr = e.target.closest && e.target.closest('tr[data-gxrow]');
     if (!tr) return;

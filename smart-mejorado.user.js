@@ -1,16 +1,82 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.16.0
+// @version      0.20.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
 // @downloadURL  https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
-// @run-at       document-idle
+// @run-at       document-start
 // @grant        none
 // ==/UserScript==
 
+/* ================= Viewport para celular (lo antes posible) =================
+   Smart no trae <meta name="viewport">. Si se agrega después de que la página ya se pintó,
+   Firefox Android se queda con un zoom raro (2×–6×). Por eso el script corre en document-start:
+   la etiqueta se pone apenas exista <head>, y el resto espera a DOMContentLoaded. */
 (function () {
+  'use strict';
+  if (window.top !== window) return; // en los iframes no aplica
+  const poner = () => {
+    if (!document.head || document.querySelector('meta[name="viewport"]')) return !!document.head;
+    const mv = document.createElement('meta');
+    mv.name = 'viewport';
+    mv.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(mv);
+    console.log('[Smart UI] viewport puesto', document.readyState, 'hijos de <head>:', document.head.children.length);
+    return true;
+  };
+  if (!poner()) {
+    const obs = new MutationObserver(() => { if (poner()) obs.disconnect(); });
+    obs.observe(document.documentElement || document, { childList: true, subtree: true });
+  }
+})();
+
+/* ================= Red de seguridad =================
+   Somos un experimento: si algo de la UI mejorada falla, se avisa en la ventana principal
+   y se ofrece volver a la versión normal de Smart (smxUiOff = '1' + recargar). */
+function smxFallo(motivo, err) {
+  console.error('[Smart UI] fallo:', motivo, err || '');
+  let top;
+  try { top = window.top.document; } catch (e) { top = document; }
+  if (!top.body || top.getElementById('smxFallo')) return;
+  const caja = top.createElement('div');
+  caja.id = 'smxFallo';
+  caja.setAttribute('role', 'alert');
+  caja.innerHTML =
+    '<b>Algo no salió bien con el modo Turbo.</b>' +
+    '<span>Puedes seguir en el modo clásico de Smart; todo funciona igual.</span>' +
+    '<div><button type="button" data-a="normal">Cambiar a modo clásico</button>' +
+    '<button type="button" data-a="cerrar">Seguir aquí</button></div>';
+  Object.assign(caja.style, {
+    position: 'fixed', left: '12px', right: '12px', bottom: '64px', zIndex: 100001, maxWidth: '460px',
+    margin: '0 auto', background: '#fff', color: '#1f2937', borderLeft: '5px solid #c8161d',
+    borderRadius: '14px', padding: '14px 16px', boxShadow: '0 10px 30px rgba(0,0,0,.25)',
+    font: '14px/1.4 system-ui, sans-serif', display: 'flex', flexDirection: 'column', gap: '6px'
+  });
+  caja.querySelectorAll('button').forEach(b => Object.assign(b.style, {
+    border: 'none', borderRadius: '10px', padding: '9px 14px', marginRight: '8px', marginTop: '4px',
+    font: '600 14px system-ui, sans-serif', cursor: 'pointer',
+    background: b.dataset.a === 'normal' ? '#c8161d' : '#ebe6e0', color: b.dataset.a === 'normal' ? '#fff' : '#1f2937'
+  }));
+  caja.addEventListener('click', e => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (a === 'cerrar') caja.remove();
+    if (a === 'normal') {
+      try { localStorage.setItem('smxUiOff', '1'); } catch (er) {}
+      try { window.top.location.reload(); } catch (er) { location.reload(); }
+    }
+  });
+  top.body.appendChild(caja);
+}
+// Envuelve una función para que, si falla, salga el aviso en vez de dejar la pantalla rota
+function smxSeguro(fn, motivo) {
+  return function () {
+    try { return fn.apply(this, arguments); } catch (e) { smxFallo(motivo || 'error', e); }
+  };
+}
+
+function smxPrincipal() {
   'use strict';
 
   /* ================= Detección de páginas ================= */
@@ -29,17 +95,28 @@
   // Se guarda en localStorage, así aplica a todas las páginas y ventanas de Smart.
   const UI_OFF = (() => { try { return localStorage.getItem('smxUiOff') === '1'; } catch (e) { return false; } })();
 
+  // Enlace de aportes "Tanquéame la moto" (tipo "cómprame un café").
+  // Vacío = no se muestra. Ej.: 'https://buymeacoffee.com/tu-usuario'
+  const TANQUEO_URL = '';
+
   if (window.top === window) {
     const pintarInterruptor = () => {
+      const caja = document.createElement('div');
+      caja.id = 'smxModo';
+      Object.assign(caja.style, {
+        position: 'fixed', bottom: '12px', left: '12px', zIndex: 100000,
+        display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', maxWidth: 'calc(100vw - 24px)'
+      });
+      const pill = {
+        border: 'none', padding: '8px 14px', borderRadius: '999px', cursor: 'pointer', textDecoration: 'none',
+        font: '600 12px system-ui, sans-serif', boxShadow: '0 2px 8px rgba(0,0,0,.25)'
+      };
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = UI_OFF ? '⏸ UI original · activar mejorada' : '✨ UI mejorada · ver original';
-      Object.assign(b.style, {
-        position: 'fixed', bottom: '12px', left: '12px', zIndex: 100000,
-        background: UI_OFF ? '#6b7280' : '#1f2937', color: '#fff', border: 'none',
-        padding: '8px 14px', borderRadius: '999px', cursor: 'pointer',
-        font: '600 12px system-ui, sans-serif', boxShadow: '0 2px 8px rgba(0,0,0,.25)'
-      });
+      b.id = 'smxInterruptor';
+      b.textContent = UI_OFF ? '🐢 Modo clásico · activar Turbo' : '⚡ Modo Turbo/Alex · cambiar a clásico';
+      b.title = UI_OFF ? 'Volver a la interfaz Turbo' : 'Ver Smart como siempre (modo clásico)';
+      Object.assign(b.style, pill, { background: UI_OFF ? '#6b7280' : '#1f2937', color: '#fff' });
       b.addEventListener('click', () => {
         try {
           if (UI_OFF) localStorage.removeItem('smxUiOff');
@@ -47,7 +124,17 @@
         } catch (e) {}
         location.reload();
       });
-      document.body.appendChild(b);
+      caja.appendChild(b);
+      if (TANQUEO_URL) {
+        const a = document.createElement('a');
+        a.id = 'smxTanqueo';
+        a.href = TANQUEO_URL; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = '⛽ Tanquéame la moto';
+        a.title = 'Si te sirvió, invítame la gasolina';
+        Object.assign(a.style, pill, { background: '#ffdd00', color: '#1f2937' });
+        caja.appendChild(a);
+      }
+      document.body.appendChild(caja);
     };
     if (document.body) pintarInterruptor();
     else document.addEventListener('DOMContentLoaded', pintarInterruptor);
@@ -62,13 +149,13 @@
   const ROJO = '#c8161d';
   const FUENTE = `'Poppins', system-ui, "Segoe UI", Roboto, sans-serif`;
 
-  console.log('[Smart UI] activo', location.href, { esMenu, esProgramacion, esPopupProgramar, esPopupSeleccion });
+  console.log('[Smart UI] activo v' + (typeof GM_info !== 'undefined' ? GM_info.script.version : '?'), location.href, { esMenu, esProgramacion, esPopupProgramar, esPopupSeleccion });
 
   /* ================= Utilidades ================= */
   function cuandoEsteListo(fn, intentos = 0) {
     const listo = window.gx && document.body &&
       getComputedStyle(document.body).opacity !== '0';
-    if (listo || intentos > 100) return fn();
+    if (listo || intentos > 100) return smxSeguro(fn, 'al pintar la pantalla')();
     setTimeout(() => cuandoEsteListo(fn, intentos + 1), 100);
   }
 
@@ -93,6 +180,84 @@
 
   const FUENTE_CSS = `@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');`;
 
+  /* ================= Reglas de la academia =================
+     - No abre domingos ni festivos (Colombia).
+     - No se pueden programar clases los sábados desde las 4:00 p. m. ni los domingos.
+     La hora es la del celular/PC (en Colombia = hora de Bogotá).
+     Para las pruebas se puede fijar la hora con window.smxAhora = 'AAAA-MM-DDTHH:MM'. */
+  const ahora = () => (window.smxAhora ? new Date(window.smxAhora) : new Date());
+  const claveFecha = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const _festivos = {};
+  function festivosCO(y) {
+    if (_festivos[y]) return _festivos[y];
+    const f = new Set();
+    const dia = (m, d) => new Date(y, m - 1, d);
+    const mas = (fecha, n) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + n);
+    const lunes = fecha => mas(fecha, (8 - fecha.getDay()) % 7); // Ley Emiliani: se corre al lunes
+    // Domingo de Pascua (algoritmo anónimo gregoriano)
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 19 * l) / 433);
+    const pascua = new Date(y, Math.floor((h + l - 7 * m + 90) / 25) - 1, (h + l - 7 * m + 33 * Math.floor((h + l - 7 * m + 90) / 25) + 19) % 32);
+    [dia(1, 1), dia(5, 1), dia(7, 20), dia(8, 7), dia(12, 8), dia(12, 25)].forEach(x => f.add(claveFecha(x)));
+    [dia(1, 6), dia(3, 19), dia(6, 29), dia(8, 15), dia(10, 12), dia(11, 1), dia(11, 11)].forEach(x => f.add(claveFecha(lunes(x))));
+    [-3, -2].forEach(n => f.add(claveFecha(mas(pascua, n))));            // Jueves y Viernes Santo
+    [39, 60, 68].forEach(n => f.add(claveFecha(lunes(mas(pascua, n))))); // Ascensión, Corpus Christi, Sagrado Corazón
+    return (_festivos[y] = f);
+  }
+  const esFestivo = d => festivosCO(d.getFullYear()).has(claveFecha(d));
+  // null si la academia abre ese día; si no, el motivo
+  const diaCerrado = d => d.getDay() === 0 ? 'Domingo' : esFestivo(d) ? 'Festivo' : null;
+  // ¿Se puede programar en este momento?
+  const programacionCerrada = (n = ahora()) => n.getDay() === 0 || (n.getDay() === 6 && n.getHours() >= 16);
+
+  // Avisos jerárquicos (título + explicación) y barra superior con "cerrar" para las ventanas
+  const CSS_COMUN = `
+    .smx-aviso { display: flex; gap: 12px; align-items: flex-start; border-radius: 16px; padding: 14px 16px;
+      margin: 0 0 14px; background: #fff7e6; border: 1px solid #f5d9a8; color: #5c3d00; }
+    .smx-aviso[hidden] { display: none; }
+    .smx-aviso .ico { font-size: 20px; line-height: 1.2; flex: none; }
+    .smx-aviso b { display: block; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+    .smx-aviso p { margin: 0; font-size: 13px; line-height: 1.45; }
+    .smx-aviso.alto { background: #fdecec; border-color: #f3b8bb; color: #7a0d12; }
+    .smx-bar { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; background: #f5f2ee; padding: 10px 14px; margin: 0 0 4px; border-bottom: 1px solid #ece7e1; }
+    .smx-bar span { font-size: 16px; font-weight: 700; color: #1f2937; }
+    .smx-bar button { flex: none; width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
+      background: #ebe6e0; color: #1f2937; font-size: 20px; line-height: 1; }
+    .smx-bar button:hover { background: #ddd6ce; }
+    body { padding-bottom: 72px !important; } /* que el botón flotante no tape nada */
+    /* Esqueletos: bloques con brillo mientras Smart recarga (se ve vivo, no roto) */
+    .smx-skels { display: flex; flex-direction: column; gap: 8px; }
+    .smx-skel { height: 58px; border-radius: 14px; background: linear-gradient(90deg, #efebe6 25%, #f8f5f1 50%, #efebe6 75%);
+      background-size: 200% 100%; animation: smxBrillo 1.1s ease-in-out infinite; }
+    .smx-skel.bajo { height: 52px; }
+    @keyframes smxBrillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+    .smx-skel-txt { font-size: 13px; color: #6b7280; margin-top: 4px; }
+  `;
+  const esqueletos = (n, texto, bajo) =>
+    '<div class="smx-skels" aria-busy="true">' +
+    Array.from({ length: n }, () => `<div class="smx-skel${bajo ? ' bajo' : ''}"></div>`).join('') +
+    (texto ? `<div class="smx-skel-txt">${texto}</div>` : '') + '</div>';
+  // Avisar a la ventana principal que esta ventana de Smart ya está lista (quita la pantalla de carga)
+  const avisarListo = () => { try { window.top.smxModalListo && window.top.smxModalListo(); } catch (e) {} };
+  const avisarCargando = (texto, ms) => { try { window.top.smxLoaderModal && window.top.smxLoaderModal(texto, ms); } catch (e) {} };
+  const avisoHTML = (id, clase, ico, titulo, texto) =>
+    `<div class="smx-aviso ${clase}" id="${id}" role="status"><span class="ico">${ico}</span><div><b>${titulo}</b><p>${texto}</p></div></div>`;
+  const AVISO_CERRADO = ['🕓', 'Ahora no se pueden programar clases',
+    'Los sábados desde las 4:00 p. m. y los domingos Smart no recibe programaciones. Podrás programar desde el lunes.'];
+  // Barra con título y ✕ que presiona el "Regresar" original de Smart
+  function barraCerrar(titulo, btnRegresar, clic) {
+    const bar = document.createElement('div');
+    bar.className = 'smx-bar';
+    bar.innerHTML = `<span>${titulo}</span><button type="button" aria-label="Cerrar" title="Cerrar">✕</button>`;
+    bar.querySelector('button').addEventListener('click', () => {
+      if (btnRegresar) clic(btnRegresar); else smxFallo('no encontré el botón Regresar');
+    });
+    return bar;
+  }
+
   /* ================= Celular: adaptación a pantallas pequeñas ================= */
   // 1) Que el navegador use el ancho real del teléfono (Smart no trae esta etiqueta)
   if (!document.querySelector('meta[name="viewport"]')) {
@@ -104,7 +269,10 @@
   // 2) Estilos que solo aplican en pantallas angostas
   insertarCSS(`
     @media (max-width: 760px) {
-      html, body { overflow-x: hidden !important; max-width: 100vw; }
+      /* overflow-x:hidden volvía a <body> un contenedor con scroll propio y alto fijo: cortaba el final.
+         clip evita el scroll de lado sin crear ese contenedor. */
+      html, body { overflow-x: clip !important; overflow-y: visible !important; height: auto !important;
+        min-height: 100%; max-width: 100vw; }
       .smx-badge { display: none !important; }
 
       /* Página de Programación */
@@ -123,6 +291,11 @@
       #TABLE3:has(#vTPEAPROBO), #TABLE3:has(#vTPEAPROBO) > tbody,
       #TABLE3:has(#vTPEAPROBO) tr, #TABLE3:has(#vTPEAPROBO) td { display: block !important; width: 100% !important; }
       #TABLE3:has(#vTPEAPROBO) input[type="button"] { padding: 10px 14px !important; margin: 0 6px 6px 0 !important; }
+      /* Las tablas de Smart traen width:800px; sin table-layout:fixed no bajan del ancho mínimo del contenido */
+      #TABLE1:has(#vTPEAPROBO), #TABLE2:has(#vTPEAPROBO), #TABLE3:has(#vTPEAPROBO) {
+        width: 100% !important; max-width: 100% !important; height: auto !important; table-layout: fixed;
+      }
+      .smx-select { max-width: 100% !important; box-sizing: border-box; }
 
       /* Tarjetas */
       .smx-card { padding: 16px !important; border-radius: 14px !important; max-width: 100% !important; }
@@ -130,7 +303,7 @@
       .smx-select { font-size: 15px !important; padding: 12px 14px !important; }
 
       /* Ventana "Selección de clases" */
-      .smx-wrap { padding: 8px !important; }
+      .smx-cuerpo { padding: 8px 8px 0 !important; }
       .smx-day { flex: 1 1 0; width: auto !important; min-width: 76px; }
       .smx-hours { grid-template-columns: repeat(2, 1fr) !important; }
       .smx-hour { padding: 10px 12px !important; }
@@ -142,26 +315,90 @@
     const fijar = (el, props) => Object.entries(props).forEach(([k, v]) => el.style.setProperty(k, v, 'important'));
     const ajustarPopups = () => {
       if (window.innerWidth > 760) return;
+      // Estructura real (vista en Firefox Android):
+      // body > div#gxp0_b.gx-popup (absolute, left/top en línea)
+      //          > div#gxp0_t.gx-popup-header + div#gxp0_c.gx-popup-content > iframe#gxp0_ifrm
+      //          + div#gxp0_rs.gx-popup-resize
       document.querySelectorAll('iframe[id^="gxp"]').forEach(ifr => {
-        // Subimos desde el iframe hasta el contenedor flotante de la ventana
-        let el = ifr.parentElement, cont = null;
-        for (let i = 0; el && el !== document.body && i < 8; i++, el = el.parentElement) {
-          const pos = getComputedStyle(el).position;
-          if (pos === 'fixed' || pos === 'absolute') { cont = el; break; }
-          fijar(el, { width: '100%', 'max-width': '100%' });
-        }
-        if (cont) fijar(cont, {
-          left: '0', top: '0', right: '0', width: '100vw', 'max-width': '100vw',
-          height: '100%', 'max-height': '100%', margin: '0', transform: 'none', 'border-radius': '0'
+        const borde = ifr.closest('.gx-popup');
+        const contenido = ifr.closest('.gx-popup-content') || ifr.parentElement;
+        if (!borde) return;
+        fijar(borde, {
+          position: 'fixed', left: '0', top: '0', right: '0', bottom: '0',
+          width: '100%', height: '100%', 'max-width': '100%', 'max-height': '100%',
+          margin: '0', transform: 'none', 'border-radius': '0', 'box-sizing': 'border-box',
+          display: 'flex', 'flex-direction': 'column'
         });
-        const top = ifr.getBoundingClientRect().top;
-        fijar(ifr, { width: '100%', height: Math.max(200, window.innerHeight - Math.max(0, top)) + 'px' });
+        fijar(contenido, {
+          position: 'relative', left: '0', top: '0', width: '100%', height: 'auto',
+          flex: '1 1 auto', 'min-height': '0'
+        });
+        fijar(ifr, { width: '100%', height: '100%', display: 'block', border: '0' });
+        const rs = borde.querySelector('.gx-popup-resize');
+        if (rs) fijar(rs, { display: 'none' });
+        // El encabezado de Smart sobra: cada ventana trae nuestra barra con ✕ para cerrar
+        const cab = borde.querySelector('.gx-popup-header');
+        if (cab) fijar(cab, { display: 'none' });
       });
     };
     let pend = false;
     const programar = () => { if (pend) return; pend = true; setTimeout(() => { pend = false; ajustarPopups(); }, 150); };
     new MutationObserver(programar).observe(document.documentElement, { childList: true, subtree: true });
     window.addEventListener('resize', programar);
+  }
+
+  /* ================= Pantalla de carga de las ventanas de Smart =================
+     Entre el toque y que la ventana quede pintada pueden pasar 1–3 s: mostramos un loader
+     encima. Lo quita la propia ventana (smxModalListo) o, como plan B, un tiempo máximo. */
+  if (window.top === window) {
+    insertarCSS(`
+      .smx-mload { position: fixed; inset: 0; z-index: 99990; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 16px; background: rgba(245,242,238,.97); text-align: center; padding: 24px;
+        font-family: 'Poppins', system-ui, sans-serif; transition: opacity .2s; }
+      .smx-mload[hidden] { display: none; }
+      .smx-mload .smx-spin2 { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #e7e1da; border-top-color: ${ROJO};
+        animation: smxGira2 .8s linear infinite; }
+      .smx-mload p { margin: 0; font-size: 16px; font-weight: 600; color: #1f2937; }
+      .smx-mload small { font-size: 13px; color: #6b7280; }
+      @keyframes smxGira2 { to { transform: rotate(360deg); } }
+    `);
+    let caja = null, tMax = null, tLoad = null, hablo = false;
+    const ocultar = () => { clearTimeout(tMax); clearTimeout(tLoad); if (caja) caja.hidden = true; };
+    window.smxModalListo = () => { hablo = true; setTimeout(ocultar, 120); };
+    window.smxLoaderModal = (texto, ms = 15000) => {
+      if (document.body.classList.contains('smx-cargando')) return; // la carga automática ya tiene su pantalla
+      if (!caja) {
+        caja = document.createElement('div');
+        caja.className = 'smx-mload';
+        caja.setAttribute('role', 'status');
+        caja.innerHTML = '<div class="smx-spin2"></div><p></p><small>Un momento, por favor.</small>';
+        document.body.appendChild(caja);
+      }
+      caja.querySelector('p').textContent = texto || 'Cargando…';
+      caja.hidden = false;
+      hablo = false;
+      clearTimeout(tMax);
+      tMax = setTimeout(ocultar, ms);
+    };
+    // Cada ventana nueva de Smart: mostrar el loader hasta que avise que está lista
+    const vistos = new WeakSet();
+    const revisar = () => {
+      const ifrs = [...document.querySelectorAll('iframe[id^="gxp"]')];
+      ifrs.forEach(f => {
+        if (vistos.has(f)) return;
+        vistos.add(f);
+        if (!caja || caja.hidden) window.smxLoaderModal('Cargando…');
+        f.addEventListener('load', () => {
+          // Plan B: si la ventana no es de las nuestras (no avisa), quitamos el loader poco después
+          clearTimeout(tLoad);
+          tLoad = setTimeout(() => { if (!hablo) ocultar(); }, 3500);
+        });
+      });
+      if (!ifrs.length && caja && !caja.hidden && !document.querySelector('.gx-popup')) ocultar();
+    };
+    let pr = false;
+    new MutationObserver(() => { if (pr) return; pr = true; setTimeout(() => { pr = false; revisar(); }, 60); })
+      .observe(document.body, { childList: true, subtree: true });
   }
 
   /* ================= Clase programada: cómo llegar + calendario ================= */
@@ -264,7 +501,7 @@
   /* ================= MENÚ PRINCIPAL ================= */
   if (esMenu) {
     cuandoEsteListo(() => {
-      marcaActiva('✨ Smart UI · menú');
+      marcaActiva('⚡ Turbo · menú');
       const prog = document.getElementById('IMAGE18');
 
       const salir = document.getElementById('SALIR');
@@ -323,7 +560,9 @@
         padding: 10px 14px; font-size: 13px !important; margin: 0 0 10px;
       }
 
-      .smx-wrap { padding: 12px 14px 4px; max-width: 760px; }
+      ${CSS_COMUN}
+      .smx-wrap { padding: 0 0 4px; max-width: 760px; }
+      .smx-cuerpo { padding: 12px 14px 0; }
       .smx-card { background: #fff; border: 1px solid #ece7e1; border-radius: 18px; padding: 20px 22px; margin-bottom: 14px; }
       .smx-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
       .smx-num { width: 30px; height: 30px; border-radius: 50%; background: ${ROJO}; color: #fff;
@@ -339,7 +578,7 @@
         border-radius: 12px; padding: 0 14px; background: #fff; }
       .smx-sede-box:focus-within { border-color: ${ROJO}; box-shadow: 0 0 0 3px rgba(200,22,29,.12); }
       .smx-sede-box svg { width: 18px; height: 18px; color: #6b7280; flex: none; }
-      .smx-sede-input { flex: 1; border: none !important; outline: none; font-size: 15px !important;
+      .smx-sede-input { flex: 1; min-width: 0; border: none !important; outline: none; font-size: 15px !important;
         padding: 13px 0 !important; background: transparent; color: #1f2937; }
       .smx-x { border: none; background: none; color: #9ca3af; font-size: 18px; cursor: pointer; padding: 4px; }
       .smx-list { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 50; background: #fff;
@@ -363,6 +602,10 @@
       .smx-day .d3 { font-size: 11px; color: #6b7280; }
       .smx-day.sel { background: ${ROJO}; border-color: ${ROJO}; box-shadow: 0 6px 16px rgba(200,22,29,.25); }
       .smx-day.sel .d1, .smx-day.sel .d2, .smx-day.sel .d3 { color: #fff; }
+      .smx-day.off { background: #f3f1ee; border-style: dashed; cursor: not-allowed; box-shadow: none; }
+      .smx-day.off .d2 { color: #b8b2ab; text-decoration: line-through; }
+      .smx-day.off .d3 { color: #a8141b; font-weight: 600; }
+      .smx-day.off:hover { border-color: #e5e7eb; }
 
       /* Horas */
       .smx-hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -390,6 +633,7 @@
         font-size: 14px; cursor: pointer; text-decoration: underline; }
     `);
 
+    avisarCargando('Buscando sedes y horarios…');
     const selSede = document.getElementById('vREGCONREG');
     const selDia = document.querySelector('select#vDIA');
     const gridDiv = document.getElementById('Grid1ContainerDiv');
@@ -418,6 +662,8 @@
     const root = document.createElement('div');
     root.className = 'smx-wrap';
     root.innerHTML = `
+      <div class="smx-cuerpo">
+      <div id="smxAvisos"></div>
       <div class="smx-card">
         <div class="smx-head"><span class="smx-num">2</span><span class="smx-title">Sede y día</span>
           <span class="smx-tag" id="smxTagSede" hidden>🪄 Tu sede habitual</span></div>
@@ -448,7 +694,9 @@
         </div>
         <button type="button" class="smx-confirm" id="smxConfirm" disabled>Confirmar clase</button>
         <button type="button" class="smx-back" id="smxBack">Regresar</button>
+      </div>
       </div>`;
+    root.insertBefore(barraCerrar('Elige sede, día y hora', btnRegresar, clicReal), root.firstChild);
     const tabla1 = document.getElementById('TABLE1');
     tabla1.parentNode.insertBefore(root, tabla1);
     const $ = id => root.querySelector('#' + id);
@@ -489,7 +737,7 @@
       lista.classList.remove('open'); input.blur();
       if (v !== selSede.value) {
         console.log('[Smart UI] cambiar sede a', nombreSede(v));
-        $('smxHours').innerHTML = '<div class="smx-empty">Cargando horarios…</div>';
+        $('smxHours').innerHTML = esqueletos(4, 'Buscando horarios…', true);
         cambiar(selSede, v); // el sistema recarga días y horas
       }
       input.value = nombreSede(v);
@@ -497,19 +745,54 @@
     }
 
     /* ---------- Días ---------- */
+    /* ---------- Reglas: domingos, festivos y sábado desde las 4 p. m. ---------- */
+    const cerradoOpt = o => { const f = o && fechaDe(o.text); return f ? diaCerrado(f) : null; };
+    const diaElegidoCerrado = () => cerradoOpt(selDia.options[selDia.selectedIndex]);
+
+    function pintarAvisos() {
+      const cerr = [...selDia.options].map(o => ({ o, m: cerradoOpt(o), f: fechaDe(o.text) })).filter(x => x.m);
+      let html = '';
+      if (programacionCerrada()) html += avisoHTML('smxAvisoHora', 'alto', ...AVISO_CERRADO);
+      if (cerr.length) {
+        const lista = cerr.map(x => `${x.m === 'Festivo' ? 'el festivo' : 'el domingo'} ${x.f.getDate()} de ${MESES[x.f.getMonth()]}`).join(' ni ');
+        html += avisoHTML('smxAvisoDia', '', '📅', 'La academia no abre domingos ni festivos',
+          `Por eso no puedes elegir ${lista}.`);
+      }
+      $('smxAvisos').innerHTML = html;
+    }
+
     function pintarDias() {
-      const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+      const hoy = ahora(); hoy.setHours(0, 0, 0, 0);
       $('smxDays').innerHTML = [...selDia.options].map(o => {
         const f = fechaDe(o.text);
         const dif = f ? Math.round((f - hoy) / 86400000) : null;
         const rel = dif === 0 ? 'Hoy' : dif === 1 ? 'Mañana' : (f ? `${f.getDate()} ${MESES[f.getMonth()].slice(0, 3)}` : '');
-        return `<button type="button" class="smx-day${o.value === selDia.value ? ' sel' : ''}" data-v="${o.value}">
-          <div class="d1">${f ? DIAS[f.getDay()] : ''}</div><div class="d2">${f ? f.getDate() : o.text}</div><div class="d3">${rel}</div></button>`;
+        const cerr = cerradoOpt(o);
+        return `<button type="button" class="smx-day${cerr ? ' off' : o.value === selDia.value ? ' sel' : ''}" data-v="${o.value}"` +
+          `${cerr ? ` aria-disabled="true" title="${cerr}: la academia no abre"` : ''}>
+          <div class="d1">${f ? DIAS[f.getDay()] : ''}</div><div class="d2">${f ? f.getDate() : o.text}</div><div class="d3">${cerr ? (cerr === 'Festivo' ? 'Festivo' : 'Cerrado') : rel}</div></button>`;
       }).join('') || '<div class="smx-empty">No hay días disponibles en esta sede.</div>';
+    }
+    // Si Smart trae elegido un día cerrado y hay otro abierto, nos pasamos al abierto (una vez)
+    function evitarDiaCerrado() {
+      if (!diaElegidoCerrado()) return false;
+      const abierto = [...selDia.options].find(o => !cerradoOpt(o));
+      const ultimo = +sessionStorage.getItem('smxDiaAplicado') || 0;
+      if (!abierto || Date.now() - ultimo < 5000) return false;
+      sessionStorage.setItem('smxDiaAplicado', String(Date.now()));
+      console.log('[Smart UI] día cerrado; paso a', abierto.text);
+      $('smxHours').innerHTML = esqueletos(4, 'Buscando horarios…', true);
+      cambiar(selDia, abierto.value);
+      return true;
     }
     $('smxDays').addEventListener('click', e => {
       const b = e.target.closest('.smx-day'); if (!b || b.dataset.v === selDia.value) return;
-      $('smxHours').innerHTML = '<div class="smx-empty">Cargando horarios…</div>';
+      if (b.classList.contains('off')) {
+        const av = $('smxAvisoDia');
+        if (av) { av.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); av.animate?.([{ transform: 'scale(1.02)' }, { transform: 'none' }], 300); }
+        return;
+      }
+      $('smxHours').innerHTML = esqueletos(4, 'Buscando horarios…', true);
       cambiar(selDia, b.dataset.v);
       pintarTodo();
     });
@@ -528,6 +811,11 @@
       $('smxHoraTitulo').textContent = f
         ? `Hora · ${['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`
         : 'Hora';
+      const cerr = diaElegidoCerrado();
+      if (cerr) {
+        $('smxHours').innerHTML = `<div class="smx-empty">${cerr === 'Festivo' ? 'Es festivo' : 'Es domingo'}: la academia no abre. Elige otro día.</div>`;
+        horaElegida = null; $('smxTagHora').hidden = true; return;
+      }
       if (!rows.length) {
         $('smxHours').innerHTML = '<div class="smx-empty">No hay horarios disponibles para este día.</div>';
         horaElegida = null; $('smxTagHora').hidden = true; return;
@@ -565,7 +853,9 @@
       $('smxSumDia').textContent = f ? `${['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}` : '—';
       const tr = filas().find(r => r.dataset.gxrow === horaElegida);
       $('smxSumHora').textContent = tr ? `${hora12(txt(tr, 2))} – ${hora12(txt(tr, 3))}` : '—';
-      $('smxConfirm').disabled = !tr;
+      const bloqueo = programacionCerrada() ? 'Ahora no se puede programar' : diaElegidoCerrado() ? 'Ese día no hay clases' : '';
+      $('smxConfirm').disabled = !tr || !!bloqueo;
+      $('smxConfirm').textContent = bloqueo || 'Confirmar clase';
       const hab = ls.get('smxSede');
       $('smxTagSede').hidden = !(hab && hab === selSede.value);
       $('smxSedeHint').textContent = hab && hab === selSede.value ? 'Tu sede habitual · escribe para buscar otra' : 'Escribe para buscar otra sede';
@@ -573,7 +863,7 @@
 
     $('smxConfirm').addEventListener('click', () => {
       const tr = filas().find(r => r.dataset.gxrow === horaElegida);
-      if (!tr) return;
+      if (!tr || programacionCerrada() || diaElegidoCerrado()) return;
       const btn = $('smxConfirm');
       btn.disabled = true;
       seleccionarFila(tr);
@@ -590,7 +880,7 @@
           setTimeout(() => { btn.disabled = false; }, 2000);
         } else if (++n > 20) {
           clearInterval(t); btn.disabled = false;
-          alert('No pude seleccionar esa hora. Desactiva la UI mejorada (botón abajo a la izquierda) y hazlo en la tabla.');
+          smxFallo('no pude seleccionar la hora ' + txt(tr, 2));
         }
       }, 100);
     });
@@ -634,10 +924,10 @@
       window.addEventListener('pagehide', () => { clearInterval(t); exito(); }, { once: true });
     }
 
-    function pintarTodo() {
+    const pintarTodo = smxSeguro(() => {
       if (document.activeElement !== input) input.value = nombreSede(selSede.value);
-      pintarDias(); pintarHoras(); pintarResumen();
-    }
+      pintarAvisos(); pintarDias(); pintarHoras(); pintarResumen();
+    }, 'al pintar sede, día y hora');
 
     cuandoEsteListo(() => {
       // Sede habitual: si la recordamos y no es la que trae el sistema, la ponemos (una vez)
@@ -646,25 +936,27 @@
       if (hab && hab !== selSede.value && sedes.some(s => s.v === hab) && Date.now() - ultimo > 5000) {
         sessionStorage.setItem('smxSedeAplicada', String(Date.now())); // evita bucles
         cambiar(selSede, hab);
-      }
+      } else evitarDiaCerrado();
       pintarTodo();
       // El sistema redibuja días/horas al cambiar sede o día: repintamos
       let p = false;
       new MutationObserver(muts => {
         if (muts.every(m => root.contains(m.target))) return; // cambios nuestros
         if (p) return; p = true;
-        setTimeout(() => { p = false; pintarTodo(); }, 120);
+        setTimeout(() => { p = false; if (!evitarDiaCerrado()) pintarTodo(); }, 120);
       }).observe(document.body, { childList: true, subtree: true });
       // Si el usuario cambia algo en el select original (por ejemplo, el sistema), también
       selSede.addEventListener('change', () => setTimeout(pintarTodo, 300));
       selDia.addEventListener('change', () => setTimeout(pintarTodo, 300));
-      marcaActiva('✨ Smart UI · selección');
+      marcaActiva('⚡ Turbo · selección');
+      avisarListo();
     });
     return;
   }
 
   /* ================= VENTANA "PROGRAMAR CLASES" (wv0613) ================= */
   if (esPopupProgramar) {
+    if (sessionStorage.getItem('smxAuto') !== '1') avisarCargando('Abriendo tus clases…');
     const T = '#Grid1ContainerTbl';
     insertarCSS(`
       ${FUENTE_CSS}
@@ -688,8 +980,14 @@
 
       /* Filtro de estado: el select original se esconde y se reemplaza por chips */
       #TEXTBLOCK3, #vTPEAPROBO { display: none !important; }
-      .smx-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 6px; margin-top: 12px;
-        scrollbar-width: none; max-width: 720px; }
+      /* Recuadro del filtro: deja claro que los chips filtran por estado */
+      .smx-filtro { background: #fff; border: 1px solid #ece7e1; border-radius: 16px; padding: 12px 14px 8px;
+        margin-top: 12px; max-width: 720px; box-sizing: border-box; }
+      .smx-filtro-tit { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+        color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }
+      .smx-filtro-tit svg { width: 14px; height: 14px; }
+      .smx-chips { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 4px;
+        scrollbar-width: none; }
       .smx-chips::-webkit-scrollbar { display: none; }
       .smx-chip { flex: none; border: none; border-radius: 10px; padding: 8px 14px; cursor: pointer;
         background: #ebe6e0; color: #1f2937; font-size: 14px; font-weight: 600; transition: background .15s; }
@@ -720,12 +1018,34 @@
       }
       .smx-tag[hidden] { display: none; }
       .smx-label { display: block; font-size: 13px; font-weight: 600; color: #6b7280; margin-bottom: 8px; }
-      .smx-select {
-        width: 100%; font-size: 16px !important; color: #1f2937; background: #fff;
-        border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 16px; cursor: pointer;
-      }
-      .smx-select:focus { outline: none; border-color: ${ROJO}; box-shadow: 0 0 0 3px rgba(200,22,29,.12); }
+      /* Lista de clases (reemplaza el select nativo) */
+      .smx-clases { display: flex; flex-direction: column; gap: 8px; }
+      .smx-clase { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+        background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px 14px; transition: all .15s; }
+      .smx-clase:hover { border-color: ${ROJO}; }
+      .smx-clase .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #d1d5db; background: #fff; }
+      .smx-clase .txt { flex: 1; min-width: 0; }
+      .smx-clase b { display: block; font-size: 16px; font-weight: 600; color: #1f2937; }
+      .smx-clase small { display: block; font-size: 12px; color: #6b7280; margin-top: 1px; }
+      .smx-clase .sig { flex: none; background: #eef5d9; color: #4d6b12; font-size: 11px; font-weight: 700;
+        padding: 3px 10px; border-radius: 999px; }
+      .smx-clase.sel { background: #fdf2f2; border: 2px solid ${ROJO}; padding: 11px 13px; }
+      .smx-clase.sel .radio { border-color: ${ROJO}; box-shadow: inset 0 0 0 4px #fff; background: ${ROJO}; }
+      .smx-clase.sel b { color: ${ROJO}; }
+      .smx-clase.off { background: #f3f1ee; cursor: not-allowed; border-style: dashed; }
+      .smx-clase.off b { color: #9ca3af; }
+      .smx-clase.off .radio { border-color: #e5e7eb; background: #f3f1ee; }
+      .smx-clase.off:hover { border-color: #e5e7eb; }
+      .smx-vacio { color: #6b7280; font-size: 14px; padding: 6px 0; }
+      /* Tomadas: solo para ver */
+      .smx-clase.ver { cursor: default; background: #fafaf9; }
+      .smx-clase.ver:hover { border-color: #e5e7eb; }
+      .smx-clase .ok { flex: none; background: #eef5d9; color: #4d6b12; font-size: 11px; font-weight: 700;
+        padding: 3px 10px; border-radius: 999px; }
+      body.smx-ver #BUTTON1, body.smx-ver #BUTTON2 { display: none !important; }
+      body.smx-ver .smx-hint { display: none; }
       .smx-hint { margin-top: 10px; font-size: 13px; color: #6b7280; }
+      ${CSS_COMUN}
     `);
 
     const sel = document.getElementById('vTPEAPROBO');
@@ -764,17 +1084,21 @@
         <span class="smx-title">¿Qué clase vas a tomar?</span>
         <span class="smx-tag" hidden>🪄 Siguiente en tu plan</span>
       </div>
-      <label class="smx-label" for="smxClase">Clase</label>
-      <select id="smxClase" class="smx-select"></select>
+      <div id="smxAvisos"></div>
+      <div class="smx-clases" id="smxClase" role="radiogroup" aria-label="Clase"></div>
       <div class="smx-hint">Elige la clase y luego presiona <b>Asignar</b>.</div>`;
     gridDiv.parentNode.insertBefore(card, gridDiv);
 
     // Chips de filtro, estilo YouTube (reemplazan "Estado de las clases")
     const ETIQUETAS = { '2': 'Pendientes', '3': 'Programadas', '1': 'Tomadas', '0': 'Todas' };
     const ORDEN = ['2', '3', '1', '0'];
-    const chips = document.createElement('div');
-    chips.className = 'smx-chips';
-    card.parentNode.insertBefore(chips, card);
+    const filtro = document.createElement('div');
+    filtro.className = 'smx-filtro';
+    filtro.setAttribute('role', 'group');
+    filtro.setAttribute('aria-label', 'Filtrar por estado de las clases');
+    filtro.innerHTML = `<div class="smx-filtro-tit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>Estado de tus clases</div><div class="smx-chips"></div>`;
+    const chips = filtro.querySelector('.smx-chips');
+    card.parentNode.insertBefore(filtro, card);
     function pintarChips() {
       if (!sel) return;
       const vals = [...sel.options].map(o => o.value);
@@ -793,13 +1117,15 @@
       const T2 = { '2': '¿Qué clase vas a tomar?', '3': 'Tus clases programadas', '1': 'Clases que ya tomaste', '0': 'Todas tus clases' };
       card.querySelector('.smx-title').textContent = T2[sel.value] || T2['0'];
       card.querySelector('.smx-tag').hidden = true;
-      miSelect.innerHTML = '<option>Cargando…</option>';
+      lista.innerHTML = esqueletos(3);
     });
     pintarChips();
-    const miSelect = card.querySelector('#smxClase');
+    const lista = card.querySelector('#smxClase');
     const tag = card.querySelector('.smx-tag');
 
     let primeraPendiente = null;
+    let elegida = null;          // gxrow de la clase elegida
+    const nombres = {};          // gxrow → "Clase 40"
 
     // Clic "de verdad" (mousedown + mouseup + click), igual que en la página principal
     const clicReal = el => ['mousedown', 'mouseup', 'click'].forEach(tipo =>
@@ -820,13 +1146,23 @@
     // Si no lo es, la selecciona primero y luego presiona Asignar.
     const asignar = document.getElementById('BUTTON1');
     let reintentando = false;
+    // Al Asignar, Smart abre "Selección de clases": loader desde ya (si Smart responde con error, se quita solo)
+    if (asignar) asignar.addEventListener('click', () => {
+      avisarCargando('Buscando sedes y horarios…', 6000);
+      // Si Smart responde con un mensaje (p. ej. un error) en vez de abrir la ventana, quitamos el loader
+      const ev = document.querySelector('.gx_ev');
+      const antes = (ev?.textContent || '').trim();
+      let n = 0;
+      const t = setInterval(() => {
+        const msg = (ev?.textContent || '').trim();
+        if (msg && msg !== antes) { clearInterval(t); avisarListo(); }
+        else if (++n > 60) clearInterval(t);
+      }, 100);
+    });
     if (asignar) asignar.addEventListener('click', ev => {
-      const v = miSelect.value;
+      const v = elegida;
       // Recordar qué clase se está programando (para el calendario)
-      try {
-        const o = miSelect.options[miSelect.selectedIndex];
-        if (o) localStorage.setItem('smxClaseElegida', o.text.replace(/^\d+\s*·\s*/, ''));
-      } catch (e) {}
+      try { if (v && nombres[v]) localStorage.setItem('smxClaseElegida', nombres[v]); } catch (e) {}
       if (reintentando || !v || estaSeleccionada(v)) return; // todo en orden
       ev.preventDefault();
       ev.stopImmediatePropagation();
@@ -841,182 +1177,503 @@
           setTimeout(() => { reintentando = false; }, 500);
         } else if (++n > 20) {
           clearInterval(t);
-          alert('No pude seleccionar esa clase. Desactiva la UI mejorada (botón abajo a la izquierda) y selecciónala en la tabla.');
+          smxFallo('no pude seleccionar la clase ' + (nombres[v] || v));
         }
       }, 100);
     }, true); // fase de captura: corre antes que el sistema
 
+    const ES_CLASE = t => /\bCLASE\s+\d+/i.test(t);
+    const ES_QUIZ = t => /\bQUIZ\b/i.test(t);   // provisional: Alex confirma el lunes cómo aparece
+    const TOMADA = e => /tomad/i.test(e);
+
+    /* ---------- Resumen para la pantalla de inicio (smxResumen) ----------
+       Solo clase, fecha, hora y sede: nada de nombre ni documento. */
+    let sondeando = false;
+    const filasGrid = () => [...document.querySelectorAll(`${T} tbody tr[data-gxrow]`)];
+    // "29/11/26 18:00" → { fecha: '2026-11-29', hora: '18:00' }
+    const fechaHora = txt => {
+      const m = (txt || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      const y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+      return { fecha: `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, hora: `${m[4].padStart(2, '0')}:${m[5]}` };
+    };
+    const tituloSede = t => t.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+    function guardarResumen(todas) {
+      if (!sel) return;
+      let res; try { res = JSON.parse(localStorage.getItem('smxResumen') || '{}') || {}; } catch (e) { res = {}; }
+      const datos = tr => {
+        const fh = fechaHora(texto(tr, 11));
+        return { nro: parseInt(texto(tr, 4), 10), clase: bonito(texto(tr, 5)), sede: tituloSede(texto(tr, 14)),
+          estado: texto(tr, 10), nivel: texto(tr, 3), ...(fh || {}) };
+      };
+      const v = sel.value;
+      if (v === '3') {
+        res.programadas = todas.map(datos).filter(d => d.fecha).map(({ clase, fecha, hora, sede }) => ({ clase, fecha, hora, sede }));
+        res.tsProg = Date.now();
+      } else if (v === '1') {
+        const t = todas.map(datos).filter(d => d.fecha).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).pop();
+        const prev = res.ultimaTomada;
+        if (t && (!prev || (t.fecha + t.hora) >= (prev.fecha + prev.hora)))
+          res.ultimaTomada = { clase: t.clase, fecha: t.fecha, hora: t.hora, sede: t.sede };
+      } else if (v === '2') {
+        const pend = todas.map(datos).filter(d => !TOMADA(d.estado));
+        // Solo "Clase N" (Smart Zone queda para otra entrega)
+        res.pendientes = pend.filter(d => ES_CLASE(d.clase)).slice(0, 3).map(d => ({ nro: d.nro, desc: d.clase }));
+        const sig = pend.find(d => ES_CLASE(d.clase));
+        if (sig) res.nivel = sig.nivel;
+      } else return;
+      res.ts = Date.now();
+      try { localStorage.setItem('smxResumen', JSON.stringify(res)); } catch (e) {}
+      try { window.top.smxRepintarInicio && window.top.smxRepintarInicio(); } catch (e) {}
+    }
+    // Espera a que Smart redibuje la tabla (o 5 s)
+    const esperarGrid = () => new Promise(ok => {
+      let t2;
+      const fin = () => { obs.disconnect(); clearTimeout(t1); clearTimeout(t2); setTimeout(ok, 150); };
+      const obs = new MutationObserver(() => { clearTimeout(t2); t2 = setTimeout(fin, 200); });
+      obs.observe(gridDiv, { childList: true, subtree: true, characterData: true });
+      const t1 = setTimeout(fin, 5000);
+    });
+    const cambiarFiltro = v => {
+      if (!sel || sel.value === v) return Promise.resolve();
+      sel.value = v;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      return esperarGrid();
+    };
+    // Al abrir: mira Programadas (y si no hay, la última página de Tomadas) y vuelve a Pendientes
+    async function sondear() {
+      let res; try { res = JSON.parse(localStorage.getItem('smxResumen') || '{}') || {}; } catch (e) { res = {}; }
+      if (res.tsProg && Date.now() - res.tsProg < 2 * 60000) return;   // recién revisado
+      sondeando = true;
+      sessionStorage.setItem('smxFiltro', String(Date.now()));
+      lista.innerHTML = esqueletos(3, 'Revisando tus clases…');
+      try {
+        await cambiarFiltro('3');
+        guardarResumen(filasGrid());
+        const hoy = claveFecha(ahora());
+        const res2 = JSON.parse(localStorage.getItem('smxResumen') || '{}') || {};
+        if (!(res2.programadas || []).some(p => p.fecha >= hoy)) {
+          await cambiarFiltro('1');
+          const ultima = document.querySelector('.PagingButtonsLast');
+          if (ultima && !ultima.classList.contains('gx-grid-paging-disabled')) { clicReal(ultima); await esperarGrid(); }
+          guardarResumen(filasGrid());
+        }
+      } catch (e) {
+        console.warn('[Smart UI] no pude revisar tus clases', e);
+      } finally {
+        sondeando = false;
+        await cambiarFiltro('2');
+        construirSeguro();
+      }
+    }
+
     function construir() {
-      const MAX = 5;            // cuántas clases mostrar en el select
-      const SOLO_CLASES = true; // true = solo "Clase N" (oculta Smart Zone y Quiz)
-      const filas = [...document.querySelectorAll(`${T} tbody tr[data-gxrow]`)]
-        .filter(tr => !SOLO_CLASES || /\bCLASE\s+\d+/i.test(texto(tr, 5)))
-        .slice(0, MAX);
+      const MAX = 5;            // cuántas clases mostrar
+      const todas = filasGrid();
+      guardarResumen(todas);
+      if (sondeando) return;
       const soloPend = sel && sel.value === '2';
+      const soloVer = sel && sel.value === '1';   // Tomadas: no hay nada que hacer con ellas
+      document.body.classList.toggle('smx-ver', !!soloVer);
 
-      miSelect.innerHTML = '';
+      // Quiz pendiente: Smart no deja asignar clases que vengan después de él
+      // ("Solo pueden asignarse clases ... posteriores a exámenes y quiz ya tomados").
+      let quiz = null;
+      const bloqueadas = new Set();
+      todas.forEach(tr => {
+        const d = texto(tr, 5);
+        if (!quiz && ES_QUIZ(d) && !TOMADA(texto(tr, 10))) quiz = tr;
+        else if (quiz && ES_CLASE(d)) bloqueadas.add(tr.dataset.gxrow);
+      });
+      const nombreQuiz = quiz ? bonito(texto(quiz, 5)) : '';
+      // Lo siguiente pendiente del plan (sin contar Smart Zone): ¿es un quiz?
+      const siguiente = todas.find(tr => { const d = texto(tr, 5); return (ES_CLASE(d) || ES_QUIZ(d)) && !TOMADA(texto(tr, 10)); });
+      const quizPrimero = !!siguiente && siguiente === quiz;
 
+      const filas = todas.filter(tr => ES_CLASE(texto(tr, 5))).slice(0, MAX);
       primeraPendiente = null;
       let seleccionada = null;
       filas.forEach(tr => {
-        const nro = parseInt(texto(tr, 4), 10);
-        const desc = bonito(texto(tr, 5));
-        const estado = texto(tr, 10);
-        if (!primeraPendiente && estado === 'Pendiente') primeraPendiente = tr.dataset.gxrow;
-        const etiqueta = `${nro} · ${desc}` + (soloPend ? '' : ` — ${estado}`);
-        miSelect.add(new Option(etiqueta, tr.dataset.gxrow));
-        if (tr.classList.contains('gx-row-selected')) seleccionada = tr.dataset.gxrow;
+        const id = tr.dataset.gxrow;
+        nombres[id] = bonito(texto(tr, 5));
+        if (!primeraPendiente && texto(tr, 10) === 'Pendiente' && !bloqueadas.has(id)) primeraPendiente = id;
+        if (tr.classList.contains('gx-row-selected') && !bloqueadas.has(id)) seleccionada = id;
       });
+      if (elegida && !filas.some(tr => tr.dataset.gxrow === elegida && !bloqueadas.has(elegida))) elegida = null;
+      elegida = soloVer ? null : (elegida || seleccionada || primeraPendiente ||
+        (filas.find(tr => !bloqueadas.has(tr.dataset.gxrow)) || {}).dataset?.gxrow || null);
 
+      if (soloVer) lista.innerHTML = filas.map(tr =>
+        `<div class="smx-clase ver"><span class="txt"><b>${nombres[tr.dataset.gxrow]}</b>` +
+        `<small>N.º ${parseInt(texto(tr, 4), 10)} en tu plan</small></span><span class="ok">✓ Tomada</span></div>`
+      ).join('') || '<div class="smx-vacio">Todavía no tienes clases tomadas.</div>';
+      else lista.innerHTML = filas.map(tr => {
+        const id = tr.dataset.gxrow, bloq = bloqueadas.has(id);
+        const nro = parseInt(texto(tr, 4), 10), estado = texto(tr, 10);
+        const det = bloq ? `Primero presenta el ${nombreQuiz}` : `N.º ${nro} en tu plan` + (soloPend ? '' : ` · ${estado}`);
+        return `<button type="button" class="smx-clase${bloq ? ' off' : id === elegida ? ' sel' : ''}" data-v="${id}"
+          role="radio" aria-checked="${id === elegida}"${bloq ? ' aria-disabled="true"' : ''}>
+          <span class="radio"></span><span class="txt"><b>${nombres[id]}</b><small>${det}</small></span>
+          ${id === primeraPendiente && soloPend ? '<span class="sig">Siguiente</span>' : ''}</button>`;
+      }).join('') || '<div class="smx-vacio">No hay clases para mostrar.</div>';
+      lista.setAttribute('role', soloVer ? 'list' : 'radiogroup');
 
-      if (!filas.length) {
-        miSelect.add(new Option('No hay clases para mostrar', ''));
-        miSelect.disabled = true;
-      } else {
-        miSelect.disabled = false;
-      }
+      // Avisos: cierre de fin de semana y quiz pendiente
+      let avisos = '';
+      if (soloPend && programacionCerrada()) avisos += avisoHTML('smxAvisoHora', 'alto', ...AVISO_CERRADO);
+      if (soloPend && quizPrimero) avisos += avisoHTML('smxAvisoQuiz', 'alto', '📝',
+        `Primero debes presentar el ${nombreQuiz}`,
+        'Smart no deja programar más clases hasta que ese quiz aparezca como <b>Tomado</b>.');
+      card.querySelector('#smxAvisos').innerHTML = avisos;
 
-      const elegir = seleccionada || primeraPendiente || (filas[0] && filas[0].dataset.gxrow);
-      if (elegir) {
-        miSelect.value = elegir;
-        seleccionarFila(elegir);
-      }
-      tag.hidden = !(soloPend && elegir && elegir === primeraPendiente);
+      if (elegida) seleccionarFila(elegida);
+      tag.hidden = !(soloPend && elegida && elegida === primeraPendiente);
       // Título según el filtro
       const TITULOS = { '2': '¿Qué clase vas a tomar?', '3': 'Tus clases programadas', '1': 'Clases que ya tomaste', '0': 'Todas tus clases' };
       card.querySelector('.smx-title').textContent = TITULOS[sel && sel.value] || TITULOS['0'];
       pintarChips();
     }
 
-    miSelect.addEventListener('change', () => {
-      const v = miSelect.value;
-      seleccionarFila(v);
-      tag.hidden = v !== primeraPendiente;
+    lista.addEventListener('click', e => {
+      const b = e.target.closest('.smx-clase');
+      if (!b || b.classList.contains('off') || b.classList.contains('ver')) return;
+      elegida = b.dataset.v;
+      lista.querySelectorAll('.smx-clase').forEach(x => {
+        const si = x.dataset.v === elegida;
+        x.classList.toggle('sel', si); x.setAttribute('aria-checked', String(si));
+      });
+      seleccionarFila(elegida);
+      tag.hidden = elegida !== primeraPendiente;
     });
 
+    const construirSeguro = smxSeguro(construir, 'al armar la lista de clases');
+    // Barra con ✕ para cerrar la ventana (usa el "Regresar" de Smart)
+    document.body.insertBefore(barraCerrar('Programar clase', document.getElementById('BUTTON3'), clicReal), document.body.firstChild);
     cuandoEsteListo(() => {
-      filtrarPendientes();
-      construir();
+      if (sel && sel.value === '2') guardarResumen(filasGrid());
+      const auto = sessionStorage.getItem('smxAuto') === '1';
+      sondear().catch(e => console.warn('[Smart UI] al revisar tus clases', e)).finally(() => {
+        avisarListo();
+        if (!auto) return;
+        // La abrió la carga automática del inicio: avisamos y nos cerramos con "Regresar"
+        sessionStorage.removeItem('smxAuto');
+        try { window.top.smxFinCarga && window.top.smxFinCarga(); } catch (e) {}
+        const reg = document.getElementById('BUTTON3');
+        if (reg) clicReal(reg);
+      });
+      if (!sondeando) { filtrarPendientes(); construirSeguro(); }
       // Cuando el sistema redibuja la tabla (filtro, páginas), reconstruimos el select
       let pendiente = false;
       new MutationObserver(() => {
         if (pendiente) return;
         pendiente = true;
-        setTimeout(() => { pendiente = false; construir(); }, 80);
+        setTimeout(() => { pendiente = false; construirSeguro(); }, 80);
       }).observe(gridDiv, { childList: true, subtree: true });
-      marcaActiva('✨ Smart UI · programar');
+      marcaActiva('⚡ Turbo · programar');
     });
     return;
   }
 
-  /* ================= PROGRAMACIÓN DE CLASES ================= */
+  /* ================= PROGRAMACIÓN DE CLASES (inicio) ================= */
+  // Lo original (TABLE1) queda fuera de pantalla: el script sigue haciendo clic en sus botones.
+  // La tarjeta de "Próxima clase" usa el resumen que guarda la ventana "Programar clases" (smxResumen).
   if (esProgramacion) {
     insertarCSS(`
       ${FUENTE_CSS}
       body.Form { background: #f5f2ee !important; }
       body, body * { font-family: ${FUENTE} !important; }
-      #TABLE1 {
-        width: min(1100px, 96vw) !important;
-        margin-top: 16px !important;
-        background: #fff;
-        border-radius: 16px;
-        border-collapse: separate !important;
-        overflow: hidden;
-        box-shadow: 0 2px 14px rgba(0,0,0,.06);
-      }
-      #IMAGE1 { max-height: 80px; width: auto; }
-      #IMAGE2 { display: none !important; }
-      #TABLE5 { width: 100% !important; }
-      #TABLE5 td { background: ${ROJO} !important; padding: 10px 16px !important; }
-      #TEXTBLOCK17 { font-size: 18px !important; }
-      .SpecialButtons {
-        background: ${ROJO} !important; color: #fff !important;
-        border: none !important; border-radius: 10px !important;
-        padding: 10px 18px !important; margin: 4px 8px 4px 0 !important;
-        width: auto !important; height: auto !important;
-        font-size: 14px !important; font-weight: 600 !important;
-        cursor: pointer; transition: background .15s;
-      }
-      .SpecialButtons:hover { background: #a81218 !important; }
-      #W0030TABLE1, #W0030TABLE2 { width: 100% !important; }
-      #W0030Grid1ContainerDiv table { border-collapse: collapse !important; }
-      #W0030Grid1ContainerDiv td {
-        padding: 10px 12px !important;
-        border-bottom: 1px solid #eee !important;
-      }
-    `);
-    // Botón "Programar clase": selecciona el plan e Inicia, en un solo clic
-    insertarCSS(`
-      #W0030BUTTON1 { display: none !important; }           /* Iniciar original */
-      #W0030Grid1ContainerDiv {                               /* tabla del plan, escondida */
-        position: absolute !important; left: -10000px !important; top: 0 !important;
-        width: 900px !important; height: 1px !important; overflow: hidden !important;
-      }
-      .smx-prog-btn {
-        display: inline-flex; align-items: center; gap: 12px;
-        background: #a8141b; color: #fff; border: none; border-radius: 16px;
-        padding: 16px 28px; margin: 8px 0 16px; cursor: pointer;
-        font-size: 17px; font-weight: 600; letter-spacing: .1px;
-        transition: background .15s, transform .1s;
-      }
-      .smx-prog-btn:hover { background: #8f1016; }
-      .smx-prog-btn:active { transform: scale(.98); }
-      .smx-prog-btn:disabled { opacity: .7; cursor: wait; }
-      .smx-prog-btn svg { width: 20px; height: 20px; flex: none; }
+      body:not(.smx-orig) #TABLE1 { position: absolute !important; left: -10000px !important; top: 0 !important; width: 900px !important; }
+      body.smx-orig .smx-home { display: none; }
+      #W0030BUTTON1 { display: none !important; }
+
+      .smx-home { max-width: 560px; margin: 0 auto; padding-bottom: 120px; color: #1f2937; } /* espacio para el botón flotante */
+      body:not(.smx-orig) form > p { margin: 0 !important; }   /* <p> vacío de Smart: dejaba un espacio arriba */
+      .smx-top { background: #c91312; padding: 10px 12px 64px;   /* mismo rojo del logo de Smart */ display: flex; align-items: center; justify-content: space-between;
+        gap: 8px; overflow: hidden; border-radius: 0 0 22px 22px; }
+      .smx-logo { height: 64px; overflow: hidden; flex: 1; min-width: 0; }
+      .smx-logo img { height: 64px; width: auto; display: block; }
+      .smx-iconos { display: flex; gap: 8px; flex: none; }
+      .smx-ib { width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer; display: flex;
+        align-items: center; justify-content: center; background: rgba(255,255,255,.16); color: #fff; }
+      .smx-ib:hover { background: rgba(255,255,255,.28); }
+      .smx-ib svg { width: 20px; height: 20px; }
+      .smx-saludo { margin: -52px 16px 0; color: #fff; }
+      .smx-saludo h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; color: #fff; }
+      .smx-saludo p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
+      .smx-hc { background: #fff; border-radius: 20px; padding: 18px; margin: 14px 12px 0; border: 1px solid #ece7e1; }
+      .smx-hc.flota { box-shadow: 0 12px 30px rgba(0,0,0,.10); border: none; }
+      .smx-hc-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+      .smx-eti { font-size: 11px; font-weight: 700; color: ${ROJO}; letter-spacing: .08em; text-transform: uppercase; }
+      .smx-eti.gris { color: #6b7280; }
+      .smx-pill { background: #fdecec; color: ${ROJO}; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+      .smx-pill.verde { background: #eef5d9; color: #4d6b12; }
+      .smx-prox { display: flex; gap: 14px; align-items: center; }
+      .smx-cal { flex: none; width: 60px; height: 64px; border-radius: 14px; background: ${ROJO}; color: #fff;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .smx-cal.gris { background: #ebe6e0; color: #1f2937; }
+      .smx-cal small { font-size: 11px; font-weight: 600; text-transform: uppercase; }
+      .smx-cal b { font-size: 24px; font-weight: 700; line-height: 1; }
+      .smx-prox h2 { margin: 0; font-size: 20px; font-weight: 700; }
+      .smx-prox p { margin: 2px 0 0; font-size: 13px; color: #6b7280; }
+      .smx-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+      .smx-btns.uno { grid-template-columns: 1fr; }
+      .smx-b { display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; padding: 12px;
+        font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; border: 1px solid #e5e7eb; background: #fff; color: #1f2937; }
+      .smx-b.prim { background: ${ROJO}; border-color: ${ROJO}; color: #fff; }
+      .smx-b:hover { filter: brightness(.96); }
+      .smx-acc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 12px 0; }
+      .smx-a { background: #fff; border: 1px solid #ece7e1; border-radius: 18px; padding: 14px 6px; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1f2937; }
+      .smx-a:hover { border-color: ${ROJO}; }
+      .smx-a span { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+      .smx-a svg { width: 22px; height: 22px; }
+      .smx-plan-niv { display: flex; gap: 8px; }
+      .smx-niv { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; background: #f3f1ee; font-size: 14px;
+        font-weight: 600; color: #6b7280; }
+      .smx-niv.act { background: ${ROJO}; color: #fff; }
+      .smx-sec { display: flex; justify-content: space-between; align-items: baseline; margin: 20px 16px 8px; }
+      .smx-sec h3 { margin: 0; font-size: 17px; font-weight: 700; }
+      .smx-sec button { background: none; border: none; color: ${ROJO}; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+      .smx-item { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid #ece7e1; border-radius: 16px;
+        padding: 12px 14px; margin: 0 12px 8px; cursor: pointer; width: calc(100% - 24px); text-align: left; }
+      .smx-item:hover { border-color: ${ROJO}; }
+      .smx-item .n { flex: none; width: 44px; height: 44px; border-radius: 12px; background: #f3f1ee; color: #6b7280;
+        display: flex; align-items: center; justify-content: center; font-size: 14px; }
+      .smx-item .t { flex: 1; min-width: 0; }
+      .smx-item b { display: block; font-size: 15px; }
+      .smx-item small { color: #6b7280; font-size: 12px; }
+      .smx-item .flecha { color: ${ROJO}; font-size: 20px; }
+      .smx-nota { font-size: 11px; color: #9ca3af; margin: 10px 0 0; }
+      .smx-volver { position: fixed; top: 10px; left: 10px; z-index: 100000; border: none; border-radius: 999px;
+        background: #1f2937; color: #fff; padding: 8px 14px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+      body:not(.smx-orig) .smx-volver { display: none; }
+
+      /* Carga automática: la ventana de Smart se abre por debajo, sin verse */
+      body.smx-cargando .gx-popup, body.smx-cargando .gx-mask { opacity: 0 !important; pointer-events: none !important; }
+      .smx-carga { position: fixed; inset: 0; z-index: 100002; background: #f5f2ee; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; }
+      .smx-carga img { width: min(260px, 70vw); border-radius: 14px; }
+      .smx-carga p { margin: 0; font-size: 15px; color: #4b5563; }
+      .smx-carga small { font-size: 12px; color: #9ca3af; }
+      .smx-spin { width: 38px; height: 38px; border-radius: 50%; border: 4px solid #ebe6e0; border-top-color: ${ROJO};
+        animation: smxGira .8s linear infinite; }
+      @keyframes smxGira { to { transform: rotate(360deg); } }
     `);
 
     cuandoEsteListo(() => {
-      marcaActiva('✨ Smart UI · programación');
-      const iniciar = document.getElementById('W0030BUTTON1');
-      if (!iniciar) return;
-
+      marcaActiva('⚡ Turbo · programación');
+      const $id = id => document.getElementById(id);
+      const iniciar = $id('W0030BUTTON1');
+      const clicReal = el => el && ['mousedown', 'mouseup', 'click'].forEach(tipo =>
+        el.dispatchEvent(new MouseEvent(tipo, { bubbles: true, cancelable: true, view: window, button: 0 })));
       const filaPlan = () => document.querySelector('#W0030Grid1ContainerDiv tbody tr[data-gxrow]');
-      const celdaVisible = tr => [...tr.querySelectorAll('td')]
-        .find(td => getComputedStyle(td).display !== 'none') || tr;
+      const celdaVisible = tr => [...tr.querySelectorAll('td')].find(td => getComputedStyle(td).display !== 'none') || tr;
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'smx-prog-btn';
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Programar clase</span>';
-      iniciar.parentNode.insertBefore(btn, iniciar);
-
-
-      // Clic "de verdad": algunos sistemas escuchan mousedown/mouseup, no solo click
-      const clicReal = el => {
-        ['mousedown', 'mouseup', 'click'].forEach(tipo =>
-          el.dispatchEvent(new MouseEvent(tipo, { bubbles: true, cancelable: true, view: window, button: 0 })));
-      };
-
-      btn.addEventListener('click', () => {
+      // "+ Programar clase": selecciona el plan e Inicia (abre la ventana de Smart)
+      function abrirProgramar(btn) {
+        if (!iniciar) return smxFallo('no encontré el botón Iniciar');
+        if (window.smxLoaderModal) window.smxLoaderModal('Abriendo tus clases…', 10000);
         const tr = filaPlan();
-        console.log('[Smart UI] fila del plan:', tr);
-        if (!tr) { console.warn('[Smart UI] no encontré la fila del plan; presiono Iniciar igual'); iniciar.click(); return; }
-        btn.disabled = true;
-
-        // 1) seleccionar el plan (como hacer clic en "INGA2C1 ...")
-        const celdaObjetivo = celdaVisible(tr);
-        console.log('[Smart UI] clic en celda:', celdaObjetivo);
-        clicReal(celdaObjetivo);
-
-        // 2) cuando quede seleccionado, presionar "Iniciar"
-        let intentos = 0;
+        if (!tr) { clicReal(iniciar); return; }
+        if (btn) btn.disabled = true;
+        clicReal(celdaVisible(tr));
+        let n = 0;
         const t = setInterval(() => {
-          intentos++;
-          const actual = filaPlan(); // por si el sistema redibujó la fila
-          const ok = actual && actual.classList.contains('gx-row-selected');
-          if (ok || intentos > 20) {
+          const actual = filaPlan();
+          if ((actual && actual.classList.contains('gx-row-selected')) || ++n > 20) {
             clearInterval(t);
-            console.log('[Smart UI] fila seleccionada:', ok, '→ presiono Iniciar');
             clicReal(iniciar);
-            setTimeout(() => { btn.disabled = false; }, 1500);
+            setTimeout(() => { if (btn) btn.disabled = false; }, 1500);
           }
         }, 100);
-      });
+      }
+      // Horario y Plan de estudios: se muestran en la pantalla original de Smart
+      function abrirOriginal(id) {
+        document.body.classList.add('smx-orig');
+        clicReal($id(id));
+      }
+
+      /* ---------- Datos de la página (no se guardan) ---------- */
+      const nombreCompleto = ($id('span_vUSUNOMBRE')?.textContent || '').trim();
+      const palabras = nombreCompleto.split(/\s+/).filter(Boolean);
+      // Smart escribe "APELLIDO APELLIDO NOMBRE(S)": saludamos con los nombres
+      const nombres = (palabras.length >= 3 ? palabras.slice(2) : palabras)
+        .map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
+      const documento = ($id('span_W0030vPERNUMDOC')?.textContent || '').trim();
+      // El plan sale de la tabla; si aún no está pintada, del JSON escondido que GeneXus usa para pintarla
+      let planJSON = [];
+      try { planJSON = JSON.parse(document.querySelector('input[name="W0030Grid1ContainerDataV"]')?.value || '[]')[0] || []; } catch (e) {}
+      const codPlan = ($id('span_W0030TMPCODART_0001')?.textContent || planJSON[2] || '').trim();
+      const descPlan = ($id('span_W0030TMPDESART_0001')?.textContent || planJSON[3] || '').trim();
+      const niveles = ((descPlan.match(/-\s*([A-C][12](?:\s*(?:,|Y)\s*[A-C][12])*)/i) || [])[1] || '')
+        .split(/\s*(?:,|Y)\s*/i).map(x => x.toUpperCase()).filter(Boolean);
+      const horas = (descPlan.match(/(\d+)\s*H\b/i) || [])[1];
+
+      /* ---------- Estructura ---------- */
+      const ICO = {
+        casa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
+        salir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h11"/></svg>',
+        prog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>',
+        reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+        libro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></svg>'
+      };
+      const home = document.createElement('div');
+      home.className = 'smx-home';
+      const banner = $id('IMAGE1')?.getAttribute('src') || '';
+      home.innerHTML = `
+        <div class="smx-top">
+          <div class="smx-logo">${banner ? `<img src="${banner}" alt="Academia de Idiomas Smart">` : ''}</div>
+          <div class="smx-iconos">
+            <button type="button" class="smx-ib" id="smxCasa" title="Página principal" aria-label="Página principal">${ICO.casa}</button>
+            <button type="button" class="smx-ib" id="smxSalir" title="Salir" aria-label="Salir">${ICO.salir}</button>
+          </div>
+        </div>
+        <div class="smx-saludo"><h1>Hola, ${nombres || 'bienvenido'} 👋</h1>${documento ? `<p>Documento ${documento}</p>` : ''}</div>
+        <div class="smx-hc flota" id="smxProxima"></div>
+        <div class="smx-acc">
+          <button type="button" class="smx-a" id="smxAccProg"><span style="background:#fdecec;color:${ROJO}">${ICO.prog}</span>Programar</button>
+          <button type="button" class="smx-a" id="smxAccHor"><span style="background:#e6f2ef;color:#2f7d6b">${ICO.reloj}</span>Horario</button>
+          <button type="button" class="smx-a" id="smxAccPlan"><span style="background:#eef5d9;color:#4d6b12">${ICO.libro}</span>Plan de estudios</button>
+        </div>
+        ${niveles.length ? `<div class="smx-hc"><div class="smx-hc-cab"><h3 style="margin:0;font-size:17px">Tu plan</h3>
+          <span style="font-size:12px;color:#6b7280">${codPlan}${horas ? ` · ${horas} h` : ''}</span></div>
+          <div class="smx-plan-niv" id="smxNiveles"></div></div>` : ''}
+        <div id="smxPorProg"></div>`;
+      const volver = document.createElement('button');
+      volver.type = 'button'; volver.className = 'smx-volver'; volver.textContent = '← Volver al inicio';
+      volver.addEventListener('click', () => document.body.classList.remove('smx-orig'));
+      document.body.appendChild(volver);
+      const t1 = $id('TABLE1');
+      t1.parentNode.insertBefore(home, t1);
+      const $h = id => home.querySelector('#' + id);
+      $h('smxCasa').addEventListener('click', () => clicReal($id('IMAGE3')));
+      $h('smxSalir').addEventListener('click', () => clicReal($id('SALIR')));
+      $h('smxAccProg').addEventListener('click', e => abrirProgramar(e.currentTarget));
+      $h('smxAccHor').addEventListener('click', () => abrirOriginal('BUTTON2'));
+      $h('smxAccPlan').addEventListener('click', () => abrirOriginal('BUTTON7'));
+
+      /* ---------- Próxima clase / última tomada (desde smxResumen) ---------- */
+      const DIAS3 = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+      const h12 = hhmm => { const [H, M] = hhmm.split(':').map(Number); return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H >= 12 ? 'p. m.' : 'a. m.'}`; };
+      const mas90 = hhmm => { const [H, M] = hhmm.split(':').map(Number); const t = H * 60 + M + 90; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+      const aFecha = (f, h) => { const [y, m, d] = f.split('-').map(Number); const [H, M] = (h || '00:00').split(':').map(Number); return new Date(y, m - 1, d, H, M); };
+      const leer = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+      const enc = encodeURIComponent;
+
+      function pintarInicio() {
+        const res = leer('smxResumen') || {};
+        const n = ahora();
+        // Programadas que aún no terminan (+ la reserva recién hecha con la UI)
+        const prog = (res.programadas || []).slice();
+        const r = leer('smxReserva');
+        if (r && r.estado === 'ok' && r.fecha && r.ini && !prog.some(p => p.fecha === r.fecha && p.hora === r.ini))
+          prog.push({ clase: r.clase, fecha: r.fecha, hora: r.ini, sede: r.sede });
+        const futuras = prog.filter(p => p.fecha && p.hora && aFecha(p.fecha, mas90(p.hora)) > n)
+          .sort((a, b) => aFecha(a.fecha, a.hora) - aFecha(b.fecha, b.hora));
+        const prox = futuras[0];
+        const tom = res.ultimaTomada;
+        const caja = $h('smxProxima');
+        const cuando = f => {
+          const d0 = new Date(n); d0.setHours(0, 0, 0, 0);
+          const dif = Math.round((aFecha(f) - d0) / 86400000);
+          return dif === 0 ? 'Hoy' : dif === 1 ? 'Mañana' : dif === -1 ? 'Ayer' : dif > 1 ? `En ${dif} días` : `Hace ${-dif} días`;
+        };
+        if (prox) {
+          const f = aFecha(prox.fecha, prox.hora);
+          const destino = `Smart Academia de Idiomas ${prox.sede || ''} Bogotá`;
+          const ini = prox.hora, fin = mas90(prox.hora);
+          caja.innerHTML = `
+            <div class="smx-hc-cab"><span class="smx-eti">Próxima clase</span><span class="smx-pill">${cuando(prox.fecha)}</span></div>
+            <div class="smx-prox"><div class="smx-cal"><small>${DIAS3[f.getDay()]}</small><b>${f.getDate()}</b></div>
+              <div><h2>${h12(ini)} – ${h12(fin)}</h2><p>${prox.clase || 'Clase'}${prox.sede ? ` · Sede ${prox.sede}` : ''}</p></div></div>
+            <div class="smx-btns">
+              <a class="smx-b prim" href="https://www.google.com/maps/dir/?api=1&destination=${enc(destino)}" target="_blank" rel="noopener">Cómo llegar</a>
+              <button type="button" class="smx-b" data-a="prog">Ver mis clases</button>
+            </div>${futuras.length > 1 ? `<p class="smx-nota">Tienes ${futuras.length} clases programadas.</p>` : ''}`;
+        } else if (tom && tom.fecha) {
+          const f = aFecha(tom.fecha, tom.hora);
+          caja.innerHTML = `
+            <div class="smx-hc-cab"><span class="smx-eti gris">Última clase tomada</span><span class="smx-pill verde">✓ ${cuando(tom.fecha)}</span></div>
+            <div class="smx-prox"><div class="smx-cal gris"><small>${DIAS3[f.getDay()]}</small><b>${f.getDate()}</b></div>
+              <div><h2>${tom.clase || 'Clase'}</h2><p>${f.getDate()} de ${MESES[f.getMonth()]}${tom.sede ? ` · Sede ${tom.sede}` : ''}</p></div></div>
+            <div class="smx-btns uno"><button type="button" class="smx-b prim" data-a="prog">+ Programar la siguiente</button></div>
+            <p class="smx-nota">No tienes clases programadas.</p>`;
+        } else {
+          caja.innerHTML = `
+            <div class="smx-hc-cab"><span class="smx-eti">Tus clases</span></div>
+            <div class="smx-prox"><div><h2>Programa tu próxima clase</h2>
+              <p>Cuando abras <b>Programar</b>, revisamos tus clases y aquí verás la próxima.</p></div></div>
+            <div class="smx-btns uno"><button type="button" class="smx-b prim" data-a="prog">+ Programar clase</button></div>`;
+        }
+        if (res.ts) caja.insertAdjacentHTML('beforeend', `<p class="smx-nota">Actualizado ${new Date(res.ts).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>`);
+        caja.querySelectorAll('[data-a="prog"]').forEach(b => b.addEventListener('click', () => abrirProgramar(b)));
+
+        // Niveles del plan (el actual sale del nivel de la siguiente pendiente, p. ej. INGA2 → A2)
+        const nivAct = ((res.nivel || '').match(/([A-C][12])$/i) || [])[1];
+        const nv = $h('smxNiveles');
+        if (nv) nv.innerHTML = niveles.map(x => `<div class="smx-niv${x === (nivAct || '').toUpperCase() ? ' act' : ''}">${x}</div>`).join('');
+
+        // Por programar
+        const pend = (res.pendientes || []).filter(p => /^Clase \d+/i.test(p.desc)).slice(0, 3);
+        $h('smxPorProg').innerHTML = pend.length ? `
+          <div class="smx-sec"><h3>Por programar</h3><button type="button" data-a="prog">Ver todas</button></div>
+          ${pend.map(p => `<button type="button" class="smx-item" data-a="prog"><span class="n">${p.nro}</span>
+            <span class="t"><b>${p.desc}</b><small>Sin programar</small></span><span class="flecha">›</span></button>`).join('')}` : '';
+        $h('smxPorProg').querySelectorAll('[data-a="prog"]').forEach(b => b.addEventListener('click', () => abrirProgramar(b)));
+      }
+      const pintarSeguro = smxSeguro(pintarInicio, 'al pintar el inicio');
+      pintarSeguro();
+
+      /* ---------- Carga automática de tus clases ----------
+         Si el resumen tiene más de 10 min, abrimos "Programar clases" por debajo (sin verse),
+         esa ventana revisa Programadas/Tomadas, se cierra sola y avisa con smxFinCarga(). */
+      const FRESCO = 10 * 60000;
+      const res0 = leer('smxResumen') || {};
+      const ultimoAuto = +sessionStorage.getItem('smxAutoTs') || 0;
+      if (iniciar && (!res0.tsProg || Date.now() - res0.tsProg > FRESCO) && Date.now() - ultimoAuto > 60000) {
+        sessionStorage.setItem('smxAutoTs', String(Date.now()));
+        sessionStorage.setItem('smxAuto', '1');
+        const carga = document.createElement('div');
+        carga.className = 'smx-carga';
+        carga.setAttribute('role', 'status');
+        carga.innerHTML = `${banner ? `<img src="${banner}" alt="Smart">` : ''}<div class="smx-spin"></div>
+          <p>${nombres ? `Hola, ${nombres.split(' ')[0]}. ` : ''}Estamos trayendo tus clases…</p><small>Esto tarda unos segundos.</small>`;
+        document.body.appendChild(carga);
+        document.body.classList.add('smx-cargando');
+        let listo = false;
+        const terminar = () => {
+          if (listo) return; listo = true;
+          sessionStorage.removeItem('smxAuto');
+          pintarSeguro();
+          setTimeout(() => { carga.remove(); document.body.classList.remove('smx-cargando'); }, 300);
+        };
+        window.smxFinCarga = terminar;
+        abrirProgramar();
+        // Plan B: si algo se demora, cerramos la ventana de Smart y mostramos lo que tengamos
+        setTimeout(() => {
+          if (listo) return;
+          console.warn('[Smart UI] la carga automática se demoró; muestro lo que hay');
+          try {
+            const d = document.querySelector('iframe[id^="gxp"]')?.contentDocument;
+            const reg = d && d.getElementById('BUTTON3');
+            if (reg) clicReal(reg);
+          } catch (e) {}
+          terminar();
+        }, 20000);
+      }
+      // La ventana "Programar clases" (iframe) actualiza smxResumen → repintamos solos
+      window.addEventListener('storage', e => { if (e.key === 'smxResumen' || e.key === 'smxReserva') pintarSeguro(); });
+      window.smxRepintarInicio = pintarSeguro;
     });
     return;
   }
 
   // Otra página de Smart (p. ej. el login): reinicia el salto automático
   sessionStorage.removeItem('smartAutoProg');
-  cuandoEsteListo(() => marcaActiva('✨ Smart UI · otra página'));
-})();
+  cuandoEsteListo(() => marcaActiva('⚡ Turbo · otra página'));
+}
+
+const smxArrancar = smxSeguro(smxPrincipal, 'al iniciar');
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', smxArrancar);
+else smxArrancar();
