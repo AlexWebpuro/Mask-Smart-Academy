@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.21.1
+// @version      0.21.2
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -150,6 +150,22 @@ function smxPrincipal() {
         caja.appendChild(a);
       }
       document.body.appendChild(caja);
+
+      // Celular: el switch va centrado abajo, más grande, y sigue a la parte visible de la pantalla.
+      // Con el modo clásico Smart mide ~1000 px y Firefox aleja la página (zoom ~0.38): sin esto
+      // el switch se encogía en una esquina y "desaparecía". Compensamos con 1/zoom.
+      const vv = window.visualViewport;
+      if (vv && Math.min(screen.width, screen.height) <= 760) {
+        Object.assign(caja.style, { left: '0', top: '0', bottom: 'auto', transformOrigin: '50% 100%',
+          maxWidth: 'none', flexWrap: 'nowrap', justifyContent: 'center' });
+        const ubicar = () => {
+          caja.style.transform = `translate(${vv.offsetLeft + vv.width / 2}px, ${vv.offsetTop + vv.height - 16 / vv.scale}px)` +
+            ` translate(-50%, -100%) scale(${1.25 / vv.scale})`;
+        };
+        ubicar();
+        vv.addEventListener('resize', ubicar);
+        vv.addEventListener('scroll', ubicar);
+      }
     };
     if (document.body) pintarInterruptor();
     else document.addEventListener('DOMContentLoaded', pintarInterruptor);

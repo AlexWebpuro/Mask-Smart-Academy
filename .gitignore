@@ -6,3 +6,6 @@ local.properties
 .DS_Store
 node_modules/
 package-lock.json
+
+# Capturas del celular durante las pruebas: traen nombre y documento del estudiante
+capturas/

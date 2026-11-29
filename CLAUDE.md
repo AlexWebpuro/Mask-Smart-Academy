@@ -62,10 +62,11 @@ Ojo: en `wv0614a` hay **dos** elementos con id `vDIA` (un select y un input esco
   seleccionada).
 - El sistema cierra a las 10 p. m. (no se puede probar en vivo de noche).
 
-## Qué hace hoy el script (v0.21.1)
+## Qué hace hoy el script (v0.21.2)
 
 1. **Modo Turbo / clásico**: un solo interruptor tipo switch abajo a la izquierda (encendido/apagado,
-   `localStorage.smxUiOff`). No hay más etiquetas en pantalla (`marcaActiva` solo escribe en consola).
+   `localStorage.smxUiOff`). En celular va centrado abajo y compensa el zoom (`visualViewport`), porque
+   en modo clásico Firefox aleja la página y el switch se perdía. No hay más etiquetas en pantalla (`marcaActiva` solo escribe en consola).
    Red de seguridad: si algo falla (`smxSeguro`/`smxFallo`) sale una tarjeta con "Cambiar a modo clásico".
 2. **Viewport**: el script corre en `document-start` y pone `<meta viewport>` antes de pintar
    (si se pone tarde, Firefox Android queda con zoom 2×–6×).
