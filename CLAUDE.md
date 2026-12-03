@@ -54,6 +54,15 @@ Es una app **GeneXus C# 16** muy antigua: tablas con anchos fijos, IDs generados
 Ojo: en `wv0614a` hay **dos** elementos con id `vDIA` (un select y un input escondido) → usar
 `select#vDIA`.
 
+### Idiomas y varios planes
+- **No se busca un texto fijo** como "ING" o "Inglés". El idioma sale de las 3 primeras letras del
+  código del plan (`INGA2C1` → Inglés, `FRA…` → Francés) con `idiomaDe()` y la tabla `IDIOMAS`.
+  Si llega un prefijo desconocido se muestra tal cual (p. ej. "Xyz"): agrégalo a `IDIOMAS`.
+- Si el estudiante tiene **más de un plan**, "Programar" abre un menú para elegir cuál; con uno solo
+  va directo. El plan elegido se guarda en `localStorage.smxIdioma` y se usa en el calendario.
+- `ES_CLASE` acepta "Clase N" y equivalentes (Class, Lesson, Leçon, Lezione, Aula, Lektion).
+  Aún no hemos visto el HTML real de un plan que no sea de inglés: confirmar cuando haya uno.
+
 ### Reglas de negocio conocidas
 - Smart solo deja programar **hoy y mañana** (no hay calendario de semanas).
 - Smart **no expone cupos** por horario.

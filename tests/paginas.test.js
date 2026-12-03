@@ -238,3 +238,50 @@ test('Programar clases (wv0613): al cambiar de filtro se ven esqueletos, no un t
   w.document.querySelectorAll('.smx-chip')[1].click();
   assert.ok(w.document.querySelectorAll('#smxClase .smx-skel').length >= 3);
 });
+
+// Pinta en la tabla del plan las filas que GeneXus dibujaría (el fixture la trae vacía)
+function pintarPlanes(w, planes) {
+  const div = w.document.getElementById('W0030Grid1ContainerDiv');
+  div.innerHTML = `<table><tbody>${planes.map(([cod, desc], i) => {
+    const r = String(i + 1).padStart(4, '0');
+    return `<tr data-gxrow="${r}"><td><span id="span_W0030TMPCODART_${r}">${cod}</span></td>` +
+      `<td><span id="span_W0030TMPDESART_${r}">${desc}</span></td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+test('Programación (wv0527): un plan de Francés funciona igual que uno de Inglés', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  pintarPlanes(w, [['FRAA1B2', 'FRA-A1, A2, B1 Y B2 PLAN 600H']]);
+  let iniciado = false;
+  w.document.getElementById('W0030BUTTON1').addEventListener('click', () => { iniciado = true; });
+  correr(w);
+  await esperar(400);
+  w.document.getElementById('smxAccProg').click();
+  await esperar(600);
+  assert.strictEqual(w.document.getElementById('smxElegirPlan'), null, 'con un solo plan no pregunta');
+  assert.ok(w.document.querySelector('tr[data-gxrow="0001"]').classList.contains('gx-row-selected'));
+  assert.ok(iniciado, 'debe presionar Iniciar');
+  assert.strictEqual(w.localStorage.getItem('smxIdioma'), 'Francés');
+});
+
+test('Programación (wv0527): con Inglés y Francés pregunta cuál y selecciona ese plan', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  pintarPlanes(w, [['INGA2C1', 'ING-A2, B1, B2 Y C1 PLAN 744H'], ['FRAA1B2', 'FRA-A1, A2, B1 Y B2 PLAN 600H']]);
+  let iniciado = false;
+  w.document.getElementById('W0030BUTTON1').addEventListener('click', () => { iniciado = true; });
+  correr(w);
+  await esperar(400);
+  const d = w.document;
+  d.getElementById('smxAccProg').click();
+  await esperar(100);
+  const menu = d.getElementById('smxElegirPlan');
+  assert.ok(menu, 'debe preguntar qué plan');
+  const opciones = [...menu.querySelectorAll('button[data-i] b')].map(b => b.textContent);
+  assert.deepStrictEqual(opciones, ['Inglés', 'Francés']);
+  assert.ok(!iniciado, 'no debe iniciar antes de elegir');
+  menu.querySelector('button[data-i="1"]').click();
+  await esperar(600);
+  assert.ok(d.querySelector('tr[data-gxrow="0002"]').classList.contains('gx-row-selected'), 'debe quedar el de Francés');
+  assert.ok(iniciado);
+  assert.strictEqual(w.localStorage.getItem('smxIdioma'), 'Francés');
+});

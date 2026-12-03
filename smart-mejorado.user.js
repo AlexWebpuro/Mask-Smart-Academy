@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.21.2
+// @version      0.22.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -198,6 +198,22 @@ function smxPrincipal() {
 
   // Antes era una etiqueta visible en cada pantalla; confundía junto al interruptor. Ahora solo consola.
   function marcaActiva(texto) { console.log('[Smart UI]', texto); }
+
+  // Idioma de un plan a partir de su código o descripción ("INGA2C1", "ING-A2, B1…", "FRA-A1…").
+  // No dependemos de un texto fijo: se miran las primeras letras. Si no lo conocemos, se usa el prefijo.
+  const IDIOMAS = {
+    ING: 'Inglés', ENG: 'Inglés', FRA: 'Francés', FRE: 'Francés', ALE: 'Alemán', ALM: 'Alemán', GER: 'Alemán',
+    ITA: 'Italiano', POR: 'Portugués', ESP: 'Español', SPA: 'Español', MAN: 'Mandarín', CHI: 'Mandarín',
+    JAP: 'Japonés', COR: 'Coreano'
+  };
+  function idiomaDe(...textos) {
+    for (const t of textos) {
+      const pre = ((t || '').toUpperCase().match(/[A-ZÁÉÍÓÚÑ]{3}/) || [])[0];
+      if (pre && IDIOMAS[pre]) return IDIOMAS[pre];
+    }
+    const pre = ((textos.find(Boolean) || '').toUpperCase().match(/[A-Z]{3}/) || [])[0];
+    return pre ? pre.charAt(0) + pre.slice(1).toLowerCase() : 'Idioma';
+  }
 
   const FUENTE_CSS = `@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');`;
 
@@ -451,7 +467,8 @@ function smxPrincipal() {
       r.mostrada = true; try { localStorage.setItem('smxReserva', JSON.stringify(r)); } catch (e) {}
       if (document.getElementById('smxReservaPanel')) return;
 
-      const titulo = `Inglés · ${r.clase || 'Clase'} (Smart)`;
+      const idiomaR = r.idioma || 'Idioma';
+      const titulo = `${idiomaR} · ${r.clase || 'Clase'} (Smart)`;
       const destino = r.dir || `Smart Academia de Idiomas ${r.sede}`;
       const enc = encodeURIComponent;
       const [y, m, d] = r.fecha.split('-').map(Number);
@@ -467,7 +484,7 @@ function smxPrincipal() {
         `UID:smx-${r.ts}@smart-ui`, `DTSTAMP:${aUTC(new Date().toISOString().slice(0, 10), '00:00')}`,
         `DTSTART:${ini}`, `DTEND:${fin}`, `SUMMARY:${titulo}`, `DESCRIPTION:${detalle}`,
         `LOCATION:${r.online ? 'En línea' : destino.replace(/,/g, '\\,')}`,
-        'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Clase de inglés en 1 hora', 'END:VALARM',
+        'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:Clase de ${idiomaR.toLowerCase()} en 1 hora`, 'END:VALARM',
         'END:VEVENT', 'END:VCALENDAR'
       ].join('\r\n');
       const icsUrl = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
@@ -941,6 +958,7 @@ function smxPrincipal() {
       const nombre = nombreSede(selSede.value);
       const r = {
         clase: ls.get('smxClaseElegida') || '',
+        idioma: ls.get('smxIdioma') || '',
         sede: nombre, sedeV: selSede.value,
         dir: SEDES_INFO[selSede.value]?.dir || '',
         online: esEspecial(selSede.options[selSede.selectedIndex].text),
@@ -1233,7 +1251,7 @@ function smxPrincipal() {
       }, 100);
     }, true); // fase de captura: corre antes que el sistema
 
-    const ES_CLASE = t => /\bCLASE\s+\d+/i.test(t);
+    const ES_CLASE = t => /\b(CLASE|CLASS|LESSON|LE[ÇC]ON|LEZIONE|AULA|LEKTION)\s+\d+/i.test(t);
     const ES_QUIZ = t => /\bQUIZ\b/i.test(t);   // provisional: Alex confirma el lunes cómo aparece
     const TOMADA = e => /tomad/i.test(e);
 
@@ -1551,27 +1569,75 @@ function smxPrincipal() {
       const iniciar = $id('W0030BUTTON1');
       const clicReal = el => el && ['mousedown', 'mouseup', 'click'].forEach(tipo =>
         el.dispatchEvent(new MouseEvent(tipo, { bubbles: true, cancelable: true, view: window, button: 0 })));
-      const filaPlan = () => document.querySelector('#W0030Grid1ContainerDiv tbody tr[data-gxrow]');
+      const filasPlan = () => [...document.querySelectorAll('#W0030Grid1ContainerDiv tbody tr[data-gxrow]')];
       const celdaVisible = tr => [...tr.querySelectorAll('td')].find(td => getComputedStyle(td).display !== 'none') || tr;
+      // Datos de cada plan (fila de la tabla de Smart). No se busca un texto fijo como "ING":
+      // el idioma sale de las primeras letras del código, así sirve para Inglés, Francés, etc.
+      const planesDOM = () => filasPlan().map(tr => {
+        const r = tr.dataset.gxrow;
+        const cod = (document.getElementById('span_W0030TMPCODART_' + r)?.textContent || '').trim();
+        const desc = (document.getElementById('span_W0030TMPDESART_' + r)?.textContent || '').trim();
+        return { tr, row: r, cod, desc, idioma: idiomaDe(cod, desc) };
+      });
 
-      // "+ Programar clase": selecciona el plan e Inicia (abre la ventana de Smart)
+      // "+ Programar clase": selecciona el plan e Inicia (abre la ventana de Smart).
+      // Con varios planes (p. ej. Inglés y Francés) primero pregunta cuál.
       function abrirProgramar(btn) {
         if (!iniciar) return smxFallo('no encontré el botón Iniciar');
+        const planes = planesDOM();
+        if (planes.length > 1) return elegirPlan(planes, btn);
+        iniciarPlan(planes[0], btn);
+      }
+      function iniciarPlan(plan, btn) {
         if (window.smxLoaderModal) window.smxLoaderModal('Abriendo tus clases…', 10000);
-        const tr = filaPlan();
-        if (!tr) { clicReal(iniciar); return; }
+        try { localStorage.setItem('smxIdioma', plan ? plan.idioma : idiomaDe(codPlan, descPlan)); } catch (e) {}
+        if (!plan) { clicReal(iniciar); return; }
         if (btn) btn.disabled = true;
-        clicReal(celdaVisible(tr));
+        clicReal(celdaVisible(plan.tr));
         let n = 0;
         const t = setInterval(() => {
-          const actual = filaPlan();
+          // Busca de nuevo la fila por si Smart la redibujó
+          const actual = filasPlan().find(tr => tr.dataset.gxrow === plan.row);
           if ((actual && actual.classList.contains('gx-row-selected')) || ++n > 20) {
             clearInterval(t);
+            if (!(actual && actual.classList.contains('gx-row-selected')))
+              console.warn('[Smart UI] el plan', plan.cod, 'no quedó seleccionado; presiono Iniciar igual');
             clicReal(iniciar);
             setTimeout(() => { if (btn) btn.disabled = false; }, 1500);
           }
         }, 100);
       }
+      // Menú pequeño para escoger plan (solo aparece si hay más de uno)
+      function elegirPlan(planes, btn) {
+        document.getElementById('smxElegirPlan')?.remove();
+        const m = document.createElement('div');
+        m.id = 'smxElegirPlan';
+        m.innerHTML = `<div class="smx-ep" role="dialog" aria-label="¿Qué idioma vas a programar?">
+          <h3>¿Qué vas a programar?</h3>
+          ${planes.map((p, i) => `<button type="button" data-i="${i}"><b>${p.idioma}</b><small>${p.cod}${p.desc ? ' · ' + p.desc : ''}</small></button>`).join('')}
+          <button type="button" class="cancelar">Cancelar</button></div>`;
+        document.body.appendChild(m);
+        m.addEventListener('click', e => {
+          const b = e.target.closest('button');
+          if (e.target === m || (b && b.classList.contains('cancelar'))) return m.remove();
+          if (!b) return;
+          m.remove();
+          iniciarPlan(planes[+b.dataset.i], btn);
+        });
+      }
+      insertarCSS(`
+        #smxElegirPlan { position: fixed; inset: 0; z-index: 100002; background: rgba(17,24,39,.45);
+          display: flex; align-items: center; justify-content: center; padding: 16px; }
+        #smxElegirPlan .smx-ep { background: #fff; border-radius: 18px; padding: 20px; width: min(420px, 100%);
+          display: flex; flex-direction: column; gap: 8px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+        #smxElegirPlan h3 { margin: 0 0 6px; font-size: 18px; color: #1f2937; }
+        #smxElegirPlan button { text-align: left; border: 1px solid #e5e7eb; background: #fff; border-radius: 12px;
+          padding: 12px 14px; cursor: pointer; font-family: inherit; }
+        #smxElegirPlan button:hover { border-color: ${ROJO}; }
+        #smxElegirPlan button b { display: block; font-size: 15px; color: #1f2937; }
+        #smxElegirPlan button small { font-size: 12px; color: #6b7280; }
+        #smxElegirPlan .cancelar { text-align: center; background: #f3f4f6; border: none; color: #374151; }
+      `);
       // Horario y Plan de estudios: se muestran en la pantalla original de Smart
       function abrirOriginal(id) {
         document.body.classList.add('smx-orig');
@@ -1636,7 +1702,7 @@ function smxPrincipal() {
           <button type="button" class="smx-a" id="smxAccPlan"><span style="background:#eef5d9;color:#4d6b12">${ICO.libro}</span>Plan de estudios</button>
         </div>
         ${niveles.length ? `<div class="smx-hc"><div class="smx-hc-cab"><h3 style="margin:0;font-size:17px">Tu plan</h3>
-          <span style="font-size:12px;color:#6b7280">${codPlan}${horas ? ` · ${horas} h` : ''}</span></div>
+          <span style="font-size:12px;color:#6b7280">${idiomaDe(codPlan, descPlan)} · ${codPlan}${horas ? ` · ${horas} h` : ''}</span></div>
           <div class="smx-plan-niv" id="smxNiveles"></div></div>` : ''}
         <div id="smxPorProg"></div>
         </div>`;
