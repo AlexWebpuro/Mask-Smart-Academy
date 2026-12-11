@@ -85,23 +85,35 @@ const pedir = async (to, type, extra = {}) => {
     'turbo: localStorage.getItem("smxUiOff") === "1" ? "apagado" : "encendido" })');
   console.log('  Pantalla y estado: ' + info);
   // Copia ANONIMIZADA: GeneXus guarda lo que escribiste en atributos data-gxoldvalue (¡incluida la
-  // contraseña!) y tokens en GXState. Se quitan antes de guardar.
-  const html = await evaluar(`(() => {
-    const c = document.documentElement.cloneNode(true);
+  // contraseña!) y tokens en GXState. Se quitan antes de guardar. Las ventanas emergentes de Smart son
+  // iframes: también se copian (una por archivo).
+  const limpiar = `(doc => {
+    const c = doc.documentElement.cloneNode(true);
     c.querySelectorAll('[data-gxoldvalue]').forEach(e => e.removeAttribute('data-gxoldvalue'));
     c.querySelectorAll('input').forEach(e => {
       if (!/^(hidden|button|submit|checkbox|radio)$/i.test(e.type)) e.setAttribute('value', '');
     });
     const gs = c.querySelector('[name="GXState"]');
     if (gs) gs.setAttribute('value', '{}');
-    c.querySelectorAll('#smxModo, [id^="smx"], .smx-badge').forEach(e => e.remove());
+    c.querySelectorAll('#smxModo').forEach(e => e.remove());
     return '<!DOCTYPE html>\\n' + c.outerHTML;
-  })()`);
+  })`;
+  const html = await evaluar(`${limpiar}(document)`);
+  const nMarcos = await evaluar(`[...document.querySelectorAll('iframe')].filter(f => { try { return !!f.contentDocument; } catch (e) { return false; } }).length`);
+  const marcos = [];
+  for (let i = 0; i < nMarcos; i++) {
+    marcos.push(await evaluar(`${limpiar}([...document.querySelectorAll('iframe')].filter(f => { try { return !!f.contentDocument; } catch (e) { return false; } })[${i}].contentDocument)`));
+  }
 
   const pagina = ((tab.url || '').match(/\/([a-z0-9]+)\.aspx/i) || [])[1] || 'pagina';
   const archivo = salida || `celular-${pagina}.html`;
   fs.writeFileSync(archivo, html);
   console.log(`✓ Guardado ${archivo} (${Math.round(html.length / 1024)} KB)`);
+  marcos.forEach((m, i) => {
+    const a = archivo.replace(/(\.html?)?$/i, `-ventana${i + 1}.html`);
+    fs.writeFileSync(a, m);
+    console.log(`✓ Ventana emergente ${i + 1}: ${a} (${Math.round(m.length / 1024)} KB)`);
+  });
   sock.end();
   process.exit(0);
 })().catch(e => fallar(e.stack || String(e)));
