@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.23.0
+// @version      0.24.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -89,7 +89,10 @@ function smxPrincipal() {
   const esPopupProgramar = /Estado de las clases/i.test(textoPagina);
   // La ventana "Selección de clases" (sede, día y hora) — wv0614a
   const esPopupSeleccion = !!document.getElementById('vREGCONREG') && !!document.querySelector('select#vDIA');
-  if (!esSmart && !esPopupProgramar && !esPopupSeleccion) return;
+  // La ventana "Información" (msje.aspx) que Smart abre al iniciar sesión: un aviso con una imagen
+  const esPopupInfo = /msje\.aspx/i.test(location.pathname) ||
+    (!!document.querySelector('iframe[name="EMBPAGE1"]') && /informaci/i.test(document.title));
+  if (!esSmart && !esPopupProgramar && !esPopupSeleccion && !esPopupInfo) return;
 
   /* ================= Interruptor: UI mejorada ON / OFF ================= */
   // Se guarda en localStorage, así aplica a todas las páginas y ventanas de Smart.
@@ -542,6 +545,79 @@ function smxPrincipal() {
     };
     // Por si la reserva terminó con un cambio de página completo
     cuandoEsteListo(() => window.smxMostrarReserva());
+  }
+
+  /* ================= VENTANA "INFORMACIÓN" (msje.aspx) =================
+     Smart la abre al iniciar sesión con un aviso (una imagen de 790 px dentro de otro iframe) y un
+     botón "Regresar" que sigue al menú. Aquí: la imagen ajustada a la pantalla y un botón grande. */
+  if (esPopupInfo) {
+    insertarCSS(`
+      ${FUENTE_CSS}
+      ${CSS_COMUN}
+      html, body.Form { background: #f5f2ee !important; margin: 0 !important; }
+      body, body * { font-family: ${FUENTE} !important; }
+      #TABLE1 { display: none !important; }   /* lo original: su botón Regresar sigue ahí y es el que se presiona */
+      .smx-info-cuerpo { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .smx-info-cuerpo img, .smx-info-cuerpo iframe { display: block; width: 100%; max-width: 760px; border: 0;
+        border-radius: 16px; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+      .smx-info-cuerpo img { height: auto; }
+      .smx-info-cuerpo iframe { height: 70vh; }
+      .smx-info-link { font-size: 14px; color: #374151; text-align: center; }
+      .smx-info-link a { color: ${ROJO}; font-weight: 600; }
+      .smx-info-pie { position: sticky; bottom: 0; padding: 12px 16px 16px; display: flex; justify-content: center;
+        background: linear-gradient(rgba(245,242,238,0), #f5f2ee 35%); }
+      .smx-info-ok { width: 100%; max-width: 420px; height: 52px; border: none; border-radius: 14px; cursor: pointer;
+        background: #a8141b; color: #fff; font-size: 16px; font-weight: 600; }
+      .smx-info-ok:hover { background: #8f1016; }
+      /* en celular el interruptor Turbo flota abajo: el botón queda por encima de él */
+      @media (max-width: 760px) { .smx-info-pie { padding-bottom: 92px; } body { padding-bottom: 0 !important; } }
+    `);
+    cuandoEsteListo(() => {
+      const clicReal = el => el && ['mousedown', 'mouseup', 'click'].forEach(tipo =>
+        el.dispatchEvent(new MouseEvent(tipo, { bubbles: true, cancelable: true, view: window, button: 0 })));
+      const regresar = document.getElementById('BUTTON1');
+      const emb = document.querySelector('iframe[name="EMBPAGE1"]');
+      const src = emb ? emb.getAttribute('src') || '' : '';
+      const esImagen = /\.(jpe?g|png|gif|webp)(\?|#|$)/i.test(src);
+      const enlace = (document.getElementById('span_vDOCDIRDES')?.textContent || '').trim();
+
+      const cont = document.createElement('div');
+      cont.className = 'smx-info';
+      cont.appendChild(barraCerrar('Información', regresar, clicReal));
+      const cuerpo = document.createElement('div');
+      cuerpo.className = 'smx-info-cuerpo';
+      if (esImagen) {
+        const a = document.createElement('a');
+        a.href = src; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Ver la imagen completa';
+        const img = document.createElement('img');
+        img.src = src; img.alt = 'Aviso de Smart';
+        a.appendChild(img);
+        cuerpo.appendChild(a);
+      } else if (src) {
+        const f = document.createElement('iframe');
+        f.src = src; f.title = 'Aviso de Smart';
+        cuerpo.appendChild(f);
+      }
+      if (/^https?:\/\//i.test(enlace)) {
+        const p = document.createElement('p');
+        p.className = 'smx-info-link';
+        p.innerHTML = 'Más información: <a target="_blank" rel="noopener"></a>';
+        p.querySelector('a').href = enlace; p.querySelector('a').textContent = enlace;
+        cuerpo.appendChild(p);
+      }
+      cont.appendChild(cuerpo);
+      const pie = document.createElement('div');
+      pie.className = 'smx-info-pie';
+      pie.innerHTML = '<button type="button" class="smx-info-ok">Continuar</button>';
+      pie.querySelector('button').addEventListener('click', () => {
+        if (regresar) clicReal(regresar); else smxFallo('no encontré el botón Regresar del aviso');
+      });
+      cont.appendChild(pie);
+      document.body.insertBefore(cont, document.body.firstChild);
+      avisarListo();
+      marcaActiva('⚡ Turbo · aviso de información');
+    });
+    return;
   }
 
   /* ================= LOGIN (alumnos.aspx) ================= */

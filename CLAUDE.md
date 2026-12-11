@@ -47,6 +47,7 @@ Es una app **GeneXus C# 16** muy antigua: tablas con anchos fijos, IDs generados
 | Página | Qué es | Detección en el script | IDs útiles |
 |---|---|---|---|
 | `alumnos.aspx` | Login | existen `#vUSUCOD` y `#vPASS` | `vUSUCOD` usuario, `vPASS` contraseña, `BUTTON1` Confirmar, `BUTTON2` Recordar clave. Los campos se MUEVEN a la tarjeta Turbo (dentro de `MAINFORM`) |
+| `msje.aspx` | Ventana "Información" que sale al iniciar sesión (aviso con imagen) | `msje.aspx` en la URL, o `iframe[name=EMBPAGE1]` + título "Información" | `EMBPAGE1` (iframe con la imagen, 790 px), `BUTTON1` Regresar (sigue al menú). Se muestra la imagen ajustada y un botón "Continuar" |
 | `wv0480.aspx` | Menú principal | `#IMAGE18` + título "Menú" | `IMAGE18` (Programación), `SALIR` |
 | `wv0527.aspx` | Programación de clases | `#TEXTBLOCK17` = "Programación…" | `W0030BUTTON1` (Iniciar), `#W0030Grid1ContainerDiv` (plan) |
 | `wv0613.aspx` | Ventana "Programar clases" | texto "Estado de las clases" | `vTPEAPROBO` (filtro 0 Todos, 1 Tomadas, 2 Pendientes, 3 Programadas), `BUTTON1` Asignar, `BUTTON2` Cancelar, `BUTTON3` Regresar, `#Grid1ContainerTbl` (col 4 nro, 5 descripción, 10 estado) |

@@ -313,3 +313,22 @@ test('Login (alumnos.aspx): tarjeta Turbo con los campos reales de Smart, sin to
   assert.ok(enviado);
   assert.strictEqual(w.sessionStorage.getItem('smartAutoProg'), null);
 });
+
+test('Aviso "Información" (msje.aspx): imagen ajustada, Continuar presiona el Regresar de Smart', async () => {
+  const w = cargar('msje-informacion.html', 'msje.aspx?gxPopupLevel%3D0%3B');
+  let regreso = 0;
+  w.document.getElementById('BUTTON1').addEventListener('click', () => { regreso++; });
+  correr(w);
+  await esperar(400);
+  const d = w.document;
+  const img = d.querySelector('.smx-info-cuerpo img');
+  assert.ok(img, 'la imagen del aviso se muestra como imagen ajustable');
+  assert.match(img.getAttribute('src'), /Resources\/im2\.jpeg$/);
+  assert.strictEqual(getComputedStyleSafe(w, d.getElementById('TABLE1')), 'none');
+  d.querySelector('.smx-info-ok').click();
+  assert.strictEqual(regreso, 1, 'Continuar presiona el Regresar original');
+  d.querySelector('.smx-bar button').click();
+  assert.strictEqual(regreso, 2, 'la ✕ también');
+});
+
+function getComputedStyleSafe(w, el) { return w.getComputedStyle(el).display; }
