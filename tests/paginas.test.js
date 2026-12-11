@@ -332,3 +332,24 @@ test('Aviso "Información" (msje.aspx): imagen ajustada, Continuar presiona el R
 });
 
 function getComputedStyleSafe(w, el) { return w.getComputedStyle(el).display; }
+
+test('Selección de clases (wv0614a): la sede elegida muestra ciudad y enlace al mapa', async () => {
+  const w = cargar('wv0614a-seleccion.html', 'wv0614a.aspx');
+  correr(w);
+  await esperar(500);
+  const d = w.document;
+  const caja = d.getElementById('smxSedeDir');
+  assert.ok(caja && !caja.hidden, 'debe verse la ubicación de la sede');
+  assert.match(caja.textContent, /Fiesta Suba/);
+  assert.match(caja.textContent, /Bogotá/);
+  const a = caja.querySelector('a');
+  assert.ok(a.href.startsWith('https://www.google.com/maps/search/'));
+  assert.ok(decodeURIComponent(a.href).includes('Smart Academia de Idiomas FIESTA SUBA, Bogotá'));
+  // En la lista, cada sede física trae su ciudad; las de Medellín no dicen Bogotá
+  d.getElementById('smxSedeInput').dispatchEvent(new w.Event('focus'));
+  const opts = [...d.querySelectorAll('.smx-opt')];
+  const pob = opts.find(o => /^Poblado/.test(o.textContent));
+  assert.ok(pob && /Medellín/.test(pob.textContent));
+  const online = opts.find(o => /Smart Online/i.test(o.textContent));
+  assert.ok(online && !online.querySelector('small'), 'las opciones en línea no llevan ciudad');
+});

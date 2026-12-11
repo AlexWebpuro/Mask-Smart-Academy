@@ -132,8 +132,10 @@ HTML del celular usa `node tools/leer-celular.js` (borra `data-gxoldvalue`, los 
 
 - Confirmar con Alex: nombre exacto del quiz/test y su estado; si el sábado es "no se programa desde las 4 p. m." o "no hay clases después de las 4 p. m.".
 - Probar en vivo Horario y Plan de estudios, y la tarjeta con una clase programada.
-- Llenar `SEDES_INFO` con direcciones y coordenadas → rutas exactas y, a futuro, sugerir la sede
-  más cercana con la ubicación.
+- Llenar `SEDES_DIR` (arriba en el script, compartido) con la dirección exacta de cada sede, solo
+  con datos confirmados. Hoy `SEDES_CIUDAD` da la ciudad y Maps/Waze buscan "Smart Academia de
+  Idiomas <sede>, <ciudad>". Ciudad sin confirmar (no puestas): CARNAVAL, GRAN VIA, GUACARI, OLAYA,
+  SEDE PRINCIPAL. A futuro: coordenadas y sugerir la sede más cercana.
 - Opcional: mostrar más de 5 clases en los filtros Programadas/Tomadas.
 - `android-app/`: app WebView que inyecta el mismo script (en pausa hasta validar el flujo).
   Compila con el workflow manual `.github/workflows/build-apk.yml`.

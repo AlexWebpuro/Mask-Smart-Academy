@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.24.0
+// @version      0.25.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -168,6 +168,26 @@ function smxPrincipal() {
         ubicar();
         vv.addEventListener('resize', ubicar);
         vv.addEventListener('scroll', ubicar);
+      } else {
+        // Computador: arriba a la derecha, más grande. Apagado = botón rojo que invita a prenderlo.
+        Object.assign(caja.style, { top: '16px', right: '20px', left: 'auto', bottom: 'auto' });
+        Object.assign(b.style, { transform: 'scale(1.2)', transformOrigin: 'top right', padding: '8px 12px 8px 14px' });
+        if (UI_OFF) {
+          Object.assign(b.style, { background: '#c8161d', color: '#fff', border: '2px solid #c8161d',
+            boxShadow: '0 6px 20px rgba(200,22,29,.35)', animation: 'smxLlamar 2.4s ease-in-out 3' });
+          b.querySelector('small').textContent = 'Apagado · clic para activar';
+        } else {
+          b.style.boxShadow = '0 6px 20px rgba(17,24,39,.3)';
+        }
+        const st = document.createElement('style');
+        st.textContent = `@keyframes smxLlamar { 0%,100% { box-shadow: 0 6px 20px rgba(200,22,29,.35); }
+            50% { box-shadow: 0 0 0 8px rgba(200,22,29,.18), 0 6px 20px rgba(200,22,29,.35); } }
+          /* con una ventana de Smart abierta, el switch no tapa su ✕ */
+          body:has(.gx-popup) #smxModo { display: none !important; }
+          #smxInterruptor:hover { filter: brightness(1.08); }
+          /* ventana angosta: arriba están los íconos de inicio y salir → el switch baja */
+          @media (max-width: 899px) { #smxModo { top: auto !important; bottom: 16px !important; } }`;
+        document.head.appendChild(st);
       }
     };
     if (document.body) pintarInterruptor();
@@ -219,6 +239,55 @@ function smxPrincipal() {
   }
 
   const FUENTE_CSS = `@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');`;
+
+  /* ================= Sedes: ciudad y dirección =================
+     Clave = nombre de la sede como lo escribe Smart (sin tildes, en mayúsculas).
+     DIRECCIONES: llénalas a medida que las confirmemos (dirección exacta + ciudad). Mientras falte,
+     se muestra la ciudad y el mapa busca "Smart Academia de Idiomas <sede>, <ciudad>".
+     No adivinamos direcciones: una dirección equivocada manda al estudiante a otro lado. */
+  const SEDES_DIR = {
+    // 'FIESTA SUBA': 'Centro Comercial Fiesta Suba, Av. Calle 145 # 103B-90',   ← ejemplo de formato, sin confirmar
+  };
+  const SEDES_CIUDAD = (() => {
+    const c = {};
+    const poner = (ciudad, lista) => lista.forEach(n => { c[n] = ciudad; });
+    poner('Bogotá', ['CHAPINERO', 'CHAPINERO B', 'MODELIA', 'MODELIA B', 'CEDRITOS', 'CENTRO INTERNACIONAL',
+      'PLAZA DE LAS AMERICAS', 'CENTRO MAYOR', 'FIESTA SUBA', 'FIESTA SUBA 2', 'UNICENTRO DE OCCIDENTE',
+      'UNICENTRO DE OCCIDENTE 2', 'MADELENA', 'MADELENA 2', 'RESTREPO', 'MULTIPLAZA', 'PLAZA CENTRAL', 'MALL PLAZA',
+      'PALATINO', 'NUESTRO BOGOTA', 'SAN MARTIN', 'CALASANZ', 'SANTAFE', 'HAYUELOS', 'KENNEDY', 'SUBA AL PASO',
+      'TUNAL', 'PASEO VILLA DEL RIO', 'BOSA', 'FONTIBON']);
+    poner('Chía', ['CHIA', 'FONTANAR']);
+    poner('Cajicá', ['CAJICA']);
+    poner('Soacha', ['SOACHA', 'SOACHA B']);
+    poner('Mosquera', ['MOSQUERA']);
+    poner('Medellín', ['CENTRO MEDELLIN', 'POBLADO', 'SANTAFE MEDELLIN', 'LA CENTRAL MEDELLIN', 'LAURELES', 'ARKADIA']);
+    poner('Bello', ['BELLO', 'NIQUIA TIERRAGRO', 'PLAZA FABRICATO']);
+    poner('Itagüí', ['ITAGUI']);
+    poner('Envigado', ['ENVIGADO']);
+    poner('Sabaneta', ['MAYORCA']);
+    poner('Rionegro', ['RIONEGRO']);
+    poner('Bucaramanga', ['CABECERA']);
+    poner('Floridablanca', ['FLORIDABLANCA']);
+    poner('Piedecuesta', ['PIEDECUESTA']);
+    poner('Ibagué', ['IBAGUE']);
+    poner('Cali', ['CALI COSMOCENTRO']);
+    poner('Villavicencio', ['VILLAVICENCIO']);
+    poner('Manizales', ['MANIZALES']);
+    poner('Pereira', ['PEREIRA']);
+    poner('Armenia', ['ARMENIA']);
+    poner('Barranquilla', ['ALEGRA BARRANQUILLA']);
+    return c;
+  })();
+  const claveSede = n => (n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  const ciudadSede = n => SEDES_CIUDAD[claveSede(n)] || '';
+  const dirSede = n => SEDES_DIR[claveSede(n)] || '';
+  // Lo que se le pasa a Maps / Waze / calendario
+  const destinoSede = n => {
+    const dir = dirSede(n), ciudad = ciudadSede(n);
+    if (dir) return ciudad ? `${dir}, ${ciudad}` : dir;
+    return `Smart Academia de Idiomas ${n || ''}${ciudad ? ', ' + ciudad : ''}`.trim();
+  };
+  const mapaSede = n => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destinoSede(n));
 
   /* ================= Reglas de la academia =================
      - No abre domingos ni festivos (Colombia).
@@ -753,11 +822,7 @@ function smxPrincipal() {
 
   /* ================= VENTANA "SELECCIÓN DE CLASES" (wv0614a) ================= */
   if (esPopupSeleccion) {
-    // Datos de sedes. "dir" queda listo para cuando tengamos las direcciones
-    // (idea futura: sugerir la sede más cercana con la ubicación del usuario).
-    const SEDES_INFO = {
-      // '7': { dir: 'Centro Comercial Fiesta Suba, Bogotá', lat: 0, lng: 0 },
-    };
+    // Ciudad y dirección de cada sede: SEDES_CIUDAD / SEDES_DIR (arriba, compartidos)
     // Opciones que no son sedes físicas: van al final de la lista
     const esEspecial = n => /^\d|ONLINE|PERSONALIZADO|FLEX|MULTIDRIVE/i.test(n);
 
@@ -817,6 +882,13 @@ function smxPrincipal() {
       .smx-list.open { display: block; }
       .smx-opt { padding: 10px 14px; font-size: 14px; cursor: pointer; color: #1f2937; }
       .smx-opt small { display: block; color: #9ca3af; font-size: 12px; }
+      .smx-sede-dir { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 10px 12px;
+        background: #fff; border: 1px solid #ece7e1; border-radius: 12px; font-size: 13px; color: #374151; line-height: 1.4; }
+      .smx-sede-dir[hidden] { display: none; }
+      .smx-sede-dir .pin { flex: none; }
+      .smx-sede-dir b { display: block; font-weight: 600; color: #1f2937; }
+      .smx-sede-dir a { color: #c8161d; font-weight: 600; text-decoration: none; white-space: nowrap; }
+      .smx-sede-dir a:hover { text-decoration: underline; }
       .smx-opt:hover, .smx-opt.act { background: #fdf2f2; }
       .smx-opt.sel { font-weight: 600; color: ${ROJO}; }
       .smx-sep { padding: 8px 14px 4px; font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; }
@@ -906,6 +978,7 @@ function smxPrincipal() {
           </div>
           <div class="smx-list" id="smxSedeList"></div>
         </div>
+        <div class="smx-sede-dir" id="smxSedeDir" hidden></div>
         <div class="smx-hint" id="smxSedeHint"></div>
         <label class="smx-label" style="margin-top:16px">Día</label>
         <div class="smx-days" id="smxDays"></div>
@@ -944,8 +1017,11 @@ function smxPrincipal() {
       const ok = sedes.filter(s => !f || normal(s.raw).includes(f));
       const fis = ok.filter(s => !esEspecial(s.raw)).sort((a, b) => a.n.localeCompare(b.n));
       const esp = ok.filter(s => esEspecial(s.raw));
-      const item = s => `<div class="smx-opt${s.v === selSede.value ? ' sel' : ''}" data-v="${s.v}">${s.n}` +
-        (SEDES_INFO[s.v]?.dir ? `<small>${SEDES_INFO[s.v].dir}</small>` : '') + `</div>`;
+      const item = s => {
+        const extra = esEspecial(s.raw) ? '' : [dirSede(s.raw), ciudadSede(s.raw)].filter(Boolean).join(' · ');
+        return `<div class="smx-opt${s.v === selSede.value ? ' sel' : ''}" data-v="${s.v}">${s.n}` +
+          (extra ? `<small>${extra}</small>` : '') + `</div>`;
+      };
       lista.innerHTML = (fis.map(item).join('') || '') +
         (esp.length ? `<div class="smx-sep">Otras opciones</div>` + esp.map(item).join('') : '') ||
         `<div class="smx-sep">Sin resultados</div>`;
@@ -1092,6 +1168,18 @@ function smxPrincipal() {
       const hab = ls.get('smxSede');
       $('smxTagSede').hidden = !(hab && hab === selSede.value);
       $('smxSedeHint').textContent = hab && hab === selSede.value ? 'Tu sede habitual · escribe para buscar otra' : 'Escribe para buscar otra sede';
+      // Dirección (o ciudad) de la sede elegida + enlace al mapa
+      const opSede = selSede.options[selSede.selectedIndex];
+      const rawSede = opSede ? opSede.text.trim() : '';
+      const cajaDir = $('smxSedeDir');
+      if (rawSede && !esEspecial(rawSede)) {
+        const dir = dirSede(rawSede), ciudad = ciudadSede(rawSede);
+        cajaDir.innerHTML = `<span class="pin">📍</span><div><b></b><span class="det"></span> <a target="_blank" rel="noopener">Ver en el mapa ↗</a></div>`;
+        cajaDir.querySelector('b').textContent = dir || `Sede ${nombreSede(selSede.value)}`;
+        cajaDir.querySelector('.det').textContent = ciudad ? ciudad + ' ·' : '';
+        cajaDir.querySelector('a').href = mapaSede(rawSede);
+        cajaDir.hidden = false;
+      } else cajaDir.hidden = true;
     }
 
     $('smxConfirm').addEventListener('click', () => {
@@ -1131,7 +1219,7 @@ function smxPrincipal() {
         clase: ls.get('smxClaseElegida') || '',
         idioma: ls.get('smxIdioma') || '',
         sede: nombre, sedeV: selSede.value,
-        dir: SEDES_INFO[selSede.value]?.dir || '',
+        dir: destinoSede(selSede.options[selSede.selectedIndex].text.trim()),
         online: esEspecial(selSede.options[selSede.selectedIndex].text),
         fecha: `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`,
         ini: txt(tr, 2), fin: txt(tr, 3), estado: 'pendiente', ts: Date.now()
@@ -1924,7 +2012,7 @@ function smxPrincipal() {
         };
         if (prox) {
           const f = aFecha(prox.fecha, prox.hora);
-          const destino = `Smart Academia de Idiomas ${prox.sede || ''} Bogotá`;
+          const destino = destinoSede(prox.sede || '');
           const ini = prox.hora, fin = mas90(prox.hora);
           caja.innerHTML = `
             <div class="smx-hc-cab"><span class="smx-eti">Próxima clase</span><span class="smx-pill">${cuando(prox.fecha)}</span></div>
