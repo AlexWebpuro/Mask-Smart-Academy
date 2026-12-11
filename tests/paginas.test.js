@@ -353,3 +353,33 @@ test('Selección de clases (wv0614a): la sede elegida muestra ciudad y enlace al
   const online = opts.find(o => /Smart Online/i.test(o.textContent));
   assert.ok(online && !online.querySelector('small'), 'las opciones en línea no llevan ciudad');
 });
+
+test('Enlaces externos (Maps, Waze, calendario) se abren en una ventana nueva', async () => {
+  const w = cargar('wv0614a-seleccion.html', 'wv0614a.aspx');
+  const abiertos = [];
+  w.open = (url, destino) => { abiertos.push([url, destino]); return {}; };
+  correr(w);
+  await esperar(500);
+  const d = w.document;
+  // Enlace "Ver en el mapa" de la sede
+  const mapa = d.querySelector('#smxSedeDir a');
+  mapa.click();
+  assert.strictEqual(abiertos.length, 1);
+  assert.ok(abiertos[0][0].startsWith('https://www.google.com/maps/'));
+  assert.strictEqual(abiertos[0][1], '_blank');
+  // Un enlace externo cualquiera, aunque no traiga target
+  const a = d.createElement('a');
+  a.href = 'https://waze.com/ul?q=prueba';
+  a.textContent = 'Waze';
+  d.body.appendChild(a);
+  a.click();
+  assert.strictEqual(abiertos.length, 2);
+  assert.strictEqual(a.target, '_blank');
+  // Un enlace de la misma Smart no se toca
+  const propio = d.createElement('a');
+  propio.href = 'wv0480.aspx';
+  d.body.appendChild(propio);
+  propio.addEventListener('click', ev => ev.preventDefault());
+  propio.click();
+  assert.strictEqual(abiertos.length, 2);
+});

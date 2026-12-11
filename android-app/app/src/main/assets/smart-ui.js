@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.25.0
+// @version      0.25.1
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -288,6 +288,31 @@ function smxPrincipal() {
     return `Smart Academia de Idiomas ${n || ''}${ciudad ? ', ' + ciudad : ''}`.trim();
   };
   const mapaSede = n => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destinoSede(n));
+
+  /* ================= Enlaces externos: siempre en una ventana nueva =================
+     Maps, Waze, Google Calendar o cualquier sitio fuera de Smart se abre aparte, para no sacar al
+     estudiante de su sesión (en las ventanas de Smart, que son iframes, salir es perder el paso).
+     Aplica a enlaces nuestros y de Smart. Las descargas (.ics) no se tocan. */
+  const esExterno = a => {
+    if (!a || !a.href || a.hasAttribute('download')) return false;
+    let u; try { u = new URL(a.href, location.href); } catch (e) { return false; }
+    return /^https?:$/.test(u.protocol) && u.origin !== location.origin;
+  };
+  // En el clic (fase de captura, en window: antes que Smart o cualquier otro manejador) abrimos el
+  // enlace externo en una pestaña nueva nosotros mismos. Si el navegador bloquea la ventana, se deja
+  // seguir el clic normal, ya con target=_blank.
+  window.addEventListener('click', e => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;   // el usuario ya eligió cómo abrirlo
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || !esExterno(a)) return;
+    a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const w = window.open(a.href, '_blank');
+    if (w) {
+      try { w.opener = null; } catch (er) {}
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
 
   /* ================= Reglas de la academia =================
      - No abre domingos ni festivos (Colombia).

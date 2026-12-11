@@ -65,6 +65,13 @@ Ojo: en `wv0614a` hay **dos** elementos con id `vDIA` (un select y un input esco
 - `ES_CLASE` acepta "Clase N" y equivalentes (Class, Lesson, Leçon, Lezione, Aula, Lektion).
   Aún no hemos visto el HTML real de un plan que no sea de inglés: confirmar cuando haya uno.
 
+### Enlaces externos
+Todo enlace `http(s)` a otro dominio (Maps, Waze, Google Calendar…) se abre en una pestaña nueva:
+un manejador de `click` en `window` (fase de captura) hace `window.open(href, '_blank')` y, si el
+navegador lo bloquea, deja seguir el clic con `target=_blank`. Las descargas (`download`, el `.ics`)
+y los enlaces de la propia Smart no se tocan. Aun así, pon `target="_blank" rel="noopener"` en los
+enlaces nuevos.
+
 ### Reglas de negocio conocidas
 - Smart solo deja programar **hoy y mañana** (no hay calendario de semanas).
 - Smart **no expone cupos** por horario.
