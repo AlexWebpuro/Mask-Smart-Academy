@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.22.0
+// @version      0.23.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -542,6 +542,101 @@ function smxPrincipal() {
     };
     // Por si la reserva terminó con un cambio de página completo
     cuandoEsteListo(() => window.smxMostrarReserva());
+  }
+
+  /* ================= LOGIN (alumnos.aspx) ================= */
+  // Los campos de Smart (vUSUCOD, vPASS) se MUEVEN a una tarjeta nueva dentro del mismo formulario:
+  // el sistema los sigue enviando como siempre. El script nunca lee ni guarda lo que se escribe.
+  const esLogin = !!document.getElementById('vUSUCOD') && !!document.getElementById('vPASS');
+  if (esLogin) {
+    sessionStorage.removeItem('smartAutoProg');   // al entrar, que vuelva a saltar a Programación
+    insertarCSS(`
+      ${FUENTE_CSS}
+      html, body.Form { background: #f5f2ee !important; margin: 0 !important; min-height: 100%; }
+      body, body * { font-family: ${FUENTE} !important; }
+      #TABLE4 { display: none !important; }   /* el login original (sus campos ya no están ahí) */
+      body > form > p { display: none !important; }
+      .smx-login { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+        padding: 24px 16px 96px; box-sizing: border-box; }
+      .smx-lg { width: 100%; max-width: 400px; background: #fff; border: 1px solid #ece7e1; border-radius: 22px;
+        overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.06); }
+      .smx-lg-top { background: ${ROJO}; }
+      .smx-lg-top img { display: block; width: 100%; height: auto; }
+      .smx-lg-cuerpo { padding: 24px 24px 20px; }
+      .smx-lg h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; color: #1f2937; }
+      .smx-lg-sub { margin: 0 0 20px; font-size: 14px; color: #6b7280; }
+      .smx-lg label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin: 0 0 6px; }
+      .smx-lg-campo { position: relative; margin-bottom: 16px; }
+      .smx-lg input#vUSUCOD, .smx-lg input#vPASS {
+        width: 100% !important; height: 50px !important; box-sizing: border-box; font-size: 16px !important;
+        border: 1px solid #e5e7eb !important; border-radius: 12px !important; padding: 0 14px !important;
+        background: #fff !important; color: #1f2937 !important; outline: none; text-transform: none; }
+      .smx-lg input#vPASS { padding-right: 84px !important; }
+      .smx-lg input#vUSUCOD:focus, .smx-lg input#vPASS:focus { border-color: ${ROJO} !important; box-shadow: 0 0 0 3px rgba(200,22,29,.12); }
+      .smx-lg-ver { position: absolute; right: 6px; bottom: 7px; height: 36px; padding: 0 12px; border: none;
+        background: none; color: #6b7280; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 8px; }
+      .smx-lg-ver:hover { background: #f3f4f6; }
+      .smx-lg .gx_ev:not(:empty) { display: block; background: #fdecec; color: #8f1016 !important; border-radius: 12px;
+        padding: 10px 14px; font-size: 13px !important; margin: 0 0 14px; }
+      .smx-lg input#BUTTON1 { width: 100% !important; height: 52px !important; border: none !important; border-radius: 14px !important;
+        background: #a8141b !important; background-image: none !important; color: #fff !important;
+        font-size: 16px !important; font-weight: 600 !important; cursor: pointer; margin: 4px 0 10px !important; }
+      .smx-lg input#BUTTON1:hover { background: #8f1016 !important; }
+      .smx-lg input#BUTTON2 { width: 100% !important; height: 40px !important; border: none !important; background: none !important;
+        background-image: none !important; color: #6b7280 !important; font-size: 14px !important; text-decoration: underline;
+        cursor: pointer; }
+      .smx-lg-nota { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid #f0ece7; font-size: 12px; color: #9ca3af; line-height: 1.5; text-align: center; }
+      @media (min-width: 900px) { .smx-lg h1 { font-size: 24px; } }
+    `);
+    cuandoEsteListo(() => {
+      const $id = id => document.getElementById(id);
+      const form = $id('MAINFORM') || document.forms[0];
+      const banner = $id('IMAGE4')?.getAttribute('src') || 'Resources/Encabezado.jpg';
+      const caja = document.createElement('div');
+      caja.className = 'smx-login';
+      caja.innerHTML = `
+        <div class="smx-lg">
+          <div class="smx-lg-top"><img src="${banner}" alt="Academia de Idiomas Smart"></div>
+          <div class="smx-lg-cuerpo">
+            <h1>Ingresa a Smart</h1>
+            <p class="smx-lg-sub">Programa tus clases más rápido.</p>
+            <div id="smxLgError"></div>
+            <div class="smx-lg-campo"><label for="vUSUCOD">Usuario (tu número de documento)</label><span id="smxLgUsu"></span></div>
+            <div class="smx-lg-campo"><label for="vPASS">Contraseña</label><span id="smxLgPass"></span>
+              <button type="button" class="smx-lg-ver" id="smxLgVer" aria-label="Mostrar contraseña">Mostrar</button></div>
+            <div id="smxLgBotones"></div>
+            <p class="smx-lg-nota">Modo Turbo es una herramienta independiente, no oficial de Smart.<br>
+              Tu usuario y contraseña van directo a Smart.</p>
+          </div>
+        </div>`;
+      form.insertBefore(caja, form.firstChild);
+      // Mover (no copiar) los controles reales de Smart a la tarjeta
+      const mover = (id, destino) => { const el = $id(id); if (el) caja.querySelector('#' + destino).appendChild(el); };
+      mover('vUSUCOD', 'smxLgUsu');
+      mover('vPASS', 'smxLgPass');
+      const ev = document.querySelector('.gx_ev');
+      if (ev) caja.querySelector('#smxLgError').appendChild(ev.parentElement || ev);
+      mover('BUTTON1', 'smxLgBotones');
+      mover('BUTTON2', 'smxLgBotones');
+      const usu = $id('vUSUCOD'), pass = $id('vPASS'), ok = $id('BUTTON1'), olv = $id('BUTTON2');
+      if (ok) ok.value = 'Ingresar';
+      if (olv) olv.value = '¿Olvidaste tu contraseña?';
+      if (usu) { usu.setAttribute('inputmode', 'numeric'); usu.setAttribute('autocomplete', 'username'); usu.placeholder = 'Ej.: 1012345678'; }
+      if (pass) pass.setAttribute('autocomplete', 'current-password');
+      // Mostrar/ocultar: solo cambia el tipo del campo, no lee su contenido
+      const ver = caja.querySelector('#smxLgVer');
+      ver.addEventListener('click', () => {
+        const oculto = pass.type === 'password';
+        pass.type = oculto ? 'text' : 'password';
+        ver.textContent = oculto ? 'Ocultar' : 'Mostrar';
+        ver.setAttribute('aria-label', oculto ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        pass.focus();
+      });
+      // Si se envía con la contraseña visible, vuelve a ocultarla antes (el navegador no la recuerda como texto)
+      ok && ok.addEventListener('mousedown', () => { pass.type = 'password'; }, true);
+      marcaActiva('⚡ Turbo · login');
+    });
+    return;
   }
 
   /* ================= MENÚ PRINCIPAL ================= */

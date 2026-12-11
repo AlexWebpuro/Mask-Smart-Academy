@@ -285,3 +285,31 @@ test('Programación (wv0527): con Inglés y Francés pregunta cuál y selecciona
   assert.ok(iniciado);
   assert.strictEqual(w.localStorage.getItem('smxIdioma'), 'Francés');
 });
+
+test('Login (alumnos.aspx): tarjeta Turbo con los campos reales de Smart, sin tocar la contraseña', async () => {
+  const w = cargar('alumnos-login.html', 'alumnos.aspx');
+  correr(w);
+  await esperar(400);
+  const d = w.document;
+  const tarjeta = d.querySelector('.smx-lg');
+  assert.ok(tarjeta, 'debe existir la tarjeta de login');
+  // Son los MISMOS campos de Smart (movidos), dentro del formulario original
+  const usu = d.getElementById('vUSUCOD'), pass = d.getElementById('vPASS');
+  assert.ok(tarjeta.contains(usu) && tarjeta.contains(pass));
+  assert.ok(d.getElementById('MAINFORM').contains(tarjeta), 'la tarjeta va dentro del formulario');
+  assert.strictEqual(d.querySelectorAll('#vPASS').length, 1, 'no se duplica el campo');
+  assert.strictEqual(d.getElementById('BUTTON1').value, 'Ingresar');
+  assert.ok(tarjeta.contains(d.getElementById('BUTTON2')));
+  // Mostrar / ocultar contraseña
+  const ver = d.getElementById('smxLgVer');
+  ver.click();
+  assert.strictEqual(pass.type, 'text');
+  ver.click();
+  assert.strictEqual(pass.type, 'password');
+  // El botón Ingresar sigue siendo el de Smart
+  let enviado = false;
+  d.getElementById('BUTTON1').addEventListener('click', () => { enviado = true; });
+  d.getElementById('BUTTON1').click();
+  assert.ok(enviado);
+  assert.strictEqual(w.sessionStorage.getItem('smartAutoProg'), null);
+});

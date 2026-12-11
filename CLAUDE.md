@@ -46,6 +46,7 @@ Es una app **GeneXus C# 16** muy antigua: tablas con anchos fijos, IDs generados
 
 | Página | Qué es | Detección en el script | IDs útiles |
 |---|---|---|---|
+| `alumnos.aspx` | Login | existen `#vUSUCOD` y `#vPASS` | `vUSUCOD` usuario, `vPASS` contraseña, `BUTTON1` Confirmar, `BUTTON2` Recordar clave. Los campos se MUEVEN a la tarjeta Turbo (dentro de `MAINFORM`) |
 | `wv0480.aspx` | Menú principal | `#IMAGE18` + título "Menú" | `IMAGE18` (Programación), `SALIR` |
 | `wv0527.aspx` | Programación de clases | `#TEXTBLOCK17` = "Programación…" | `W0030BUTTON1` (Iniciar), `#W0030Grid1ContainerDiv` (plan) |
 | `wv0613.aspx` | Ventana "Programar clases" | texto "Estado de las clases" | `vTPEAPROBO` (filtro 0 Todos, 1 Tomadas, 2 Pendientes, 3 Programadas), `BUTTON1` Asignar, `BUTTON2` Cancelar, `BUTTON3` Regresar, `#Grid1ContainerTbl` (col 4 nro, 5 descripción, 10 estado) |
@@ -120,6 +121,11 @@ Corre las pruebas antes de cada commit. Si agregas una pantalla nueva, agrega su
 
 **Nunca** subas HTML sin anonimizar: el HTML de Smart trae nombre, número de documento y tokens de
 sesión (`GXState`, `GX_AUTH_*`, `AJAX_SECURITY_TOKEN`).
+
+**Ojo con `data-gxoldvalue`**: GeneXus copia lo que el usuario escribe en ese atributo, **incluida la
+contraseña del login**. Un "Copiar HTML externo" desde el Inspector la trae en texto plano. Para sacar
+HTML del celular usa `node tools/leer-celular.js` (borra `data-gxoldvalue`, los valores de los campos y
+`GXState`). El script nunca debe leer `vPASS.value`.
 
 ## Pendientes / ideas
 
