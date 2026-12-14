@@ -80,7 +80,7 @@ enlaces nuevos.
   seleccionada).
 - El sistema cierra a las 10 p. m. (no se puede probar en vivo de noche).
 
-## Qué hace hoy el script (v0.21.2)
+## Qué hace hoy el script (v0.26.0)
 
 1. **Modo Turbo / clásico**: un solo interruptor tipo switch abajo a la izquierda (encendido/apagado,
    `localStorage.smxUiOff`). En celular va centrado abajo y compensa el zoom (`visualViewport`), porque
@@ -91,13 +91,16 @@ enlaces nuevos.
 3. **Menú** → salta solo a Programación (una vez por pestaña; `sessionStorage.smartAutoProg`).
 4. **Programación = inicio** (TABLE1 original fuera de pantalla): saludo, documento, tarjeta
    "Próxima clase" (o "Última clase tomada"), accesos Programar/Horario/Plan de estudios, niveles del
-   plan y "Por programar" (solo "Clase N"). Datos de `localStorage.smxResumen` (clase, fecha, hora,
+   plan y "Por programar" ("Clase N" y quizzes). Datos de `localStorage.smxResumen` (clase, fecha, hora,
    sede; nunca nombre ni documento). Si tiene más de 10 min, **carga automática**: pantalla de carga,
    abre "Programar clases" por debajo (`sessionStorage.smxAuto`), revisa y se cierra sola.
 5. **Programar clases** → tarjetas (no select) con las próximas 5 "Clase N"; filtro de estado en
    recuadro; Tomadas solo lectura; al abrir revisa Programadas y la última página de Tomadas
-   (`sondear`). Quiz pendiente: aviso solo si lo siguiente pendiente (sin Smart Zone) es un quiz;
-   las clases posteriores salen bloqueadas (provisional, `ES_QUIZ`).
+   (`sondear`). **Quizzes/exámenes** (`ES_QUIZ`: Quiz, Examen, Exam, Test, Evaluación) salen en la
+   lista en color ámbar con etiqueta "📝 Quiz/Examen" y se pueden elegir; lo que viene después del
+   primer quiz pendiente sale bloqueado. Si lo siguiente es el quiz: aviso "Te toca presentar…".
+   En Selección de clases, un quiz pone sola la opción "2. PROGRAMAR EXÁMENES/QUIZZES/TEST"
+   (`SEDE_EXAMENES`) y **no** cambia la sede/hora habituales. También sale en "Por programar".
 6. **Selección de clases** → buscador de sedes, días (domingos y festivos de Colombia cerrados,
    `festivosCO`), horas, resumen y "Confirmar clase". Sábado ≥ 4 p. m. y domingo: no se programa
    (`programacionCerrada`). Recuerda sede y hora habituales (`smxSede`, `smxHora`).
@@ -137,7 +140,12 @@ HTML del celular usa `node tools/leer-celular.js` (borra `data-gxoldvalue`, los 
 
 ## Pendientes / ideas
 
-- Confirmar con Alex: nombre exacto del quiz/test y su estado; si el sábado es "no se programa desde las 4 p. m." o "no hay clases después de las 4 p. m.".
+- **Extensión para Chrome y Firefox** (empaquetar el mismo script como WebExtension, Manifest V3,
+  y publicarla en Chrome Web Store y Firefox Add-ons). Requiere el permiso de Smart.
+- **Video explicativo en YouTube** de cómo instalarlo y usarlo (grabar con datos de prueba o
+  difuminando nombre y documento).
+- Confirmar en vivo que los quizzes se agendan en "2. PROGRAMAR EXÁMENES/QUIZZES/TEST" (dic 2026:
+  Alex tenía el Quiz Units 7·8 pendiente). Confirmar con Alex: si el sábado es "no se programa desde las 4 p. m." o "no hay clases después de las 4 p. m.".
 - Probar en vivo Horario y Plan de estudios, y la tarjeta con una clase programada.
 - Llenar `SEDES_DIR` (arriba en el script, compartido) con la dirección exacta de cada sede, solo
   con datos confirmados. Hoy `SEDES_CIUDAD` da la ciudad y Maps/Waze buscan "Smart Academia de

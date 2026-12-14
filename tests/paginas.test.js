@@ -67,7 +67,7 @@ test('Inicio (wv0527): sin datos recientes, pantalla de carga y abre Programar p
   w.close();
 });
 
-test('Programar clases (wv0613): lista de clases (sin select nativo), chips y aviso del quiz', async () => {
+test('Programar clases (wv0613): lista de clases y quiz (sin select nativo), chips y aviso del quiz', async () => {
   const w = cargar('wv0613-programar.html', 'wv0613.aspx');
   w.smxAhora = '2026-11-20T10:00'; // viernes en la mañana
   correr(w);
@@ -76,10 +76,15 @@ test('Programar clases (wv0613): lista de clases (sin select nativo), chips y av
   assert.strictEqual(d.querySelector('select#smxClase'), null, 'ya no hay select nativo');
   const items = [...d.querySelectorAll('.smx-clase')];
   assert.strictEqual(items.length, 5);
-  assert.ok(items.every(b => /Clase \d+/.test(b.querySelector('b').textContent)));
-  // En el plan: Clase 36 → Quiz Units 7·8 → Clase 37…: solo la 36 se puede elegir
+  const nombres = items.map(b => b.querySelector('b').textContent);
+  assert.deepStrictEqual(nombres, ['Clase 36', 'Quiz Units 7·8 – A2', 'Clase 37', 'Clase 38', 'Clase 39']);
+  // El quiz se ve distinto (etiqueta y clase "examen") y se puede elegir
+  assert.ok(items[1].classList.contains('examen') && !items[1].classList.contains('off'));
+  assert.strictEqual(items[1].querySelector('.smx-ex').textContent, '📝 Quiz');
+  assert.ok(!items[0].classList.contains('examen'));
+  // En el plan: Clase 36 → Quiz Units 7·8 → Clase 37…: la 36 elegida, lo de después del quiz bloqueado
   assert.ok(items[0].classList.contains('sel'), 'Clase 36 elegida');
-  assert.ok(items.slice(1).every(b => b.classList.contains('off')), 'las clases después del quiz quedan bloqueadas');
+  assert.ok(items.slice(2).every(b => b.classList.contains('off')), 'las clases después del quiz quedan bloqueadas');
   assert.strictEqual(d.getElementById('smxAvisoQuiz'), null, 'lo siguiente es la Clase 36, no el quiz: sin aviso');
   assert.ok(d.querySelector('.smx-filtro') && /Estado de tus clases/.test(d.querySelector('.smx-filtro').textContent));
   items[2].click(); // bloqueada: no cambia la elección
@@ -101,8 +106,54 @@ test('Programar clases (wv0613): si lo siguiente pendiente es un quiz, aviso jer
   w.document.querySelector('#Grid1ContainerTbl tr[data-gxrow="0004"] td[data-colindex="10"]').textContent = 'Tomada';
   correr(w);
   await esperar(400);
-  const quiz = w.document.getElementById('smxAvisoQuiz');
-  assert.ok(quiz && /Primero debes presentar el Quiz Units 7·8/.test(quiz.textContent), 'aviso del quiz');
+  const d = w.document;
+  const quiz = d.getElementById('smxAvisoQuiz');
+  assert.ok(quiz && /Te toca presentar el Quiz Units 7·8/.test(quiz.textContent), 'aviso del quiz');
+  // El quiz es lo siguiente: queda elegido, con "Siguiente", y la fila de Smart seleccionada para Asignar
+  const sel = d.querySelector('.smx-clase.sel');
+  assert.ok(sel && sel.classList.contains('examen') && /Quiz Units 7·8/.test(sel.textContent) && /Siguiente/.test(sel.textContent));
+  assert.ok(d.querySelector('#Grid1ContainerTbl tr[data-gxrow="0005"]').classList.contains('gx-row-selected'));
+  d.getElementById('BUTTON1').click();
+  assert.strictEqual(w.localStorage.getItem('smxClaseElegida'), 'Quiz Units 7·8 – A2');
+});
+
+test('Selección de clases (wv0614a): un quiz va a "Programar exámenes" y no cambia la sede habitual', async () => {
+  const w = cargar('wv0614a-seleccion.html', 'wv0614a.aspx');
+  w.localStorage.setItem('smxClaseElegida', 'Quiz Units 7·8 – A2');
+  w.localStorage.setItem('smxSede', '7');
+  w.localStorage.setItem('smxHora', '06:00');
+  w.smxAhora = '2026-11-20T10:00';
+  correr(w);
+  await esperar(500);
+  const d = w.document;
+  assert.strictEqual(d.getElementById('vREGCONREG').value, '70', 'opción de exámenes/quizzes');
+  assert.ok(/exámenes se programan en esta opción/.test(d.getElementById('smxSedeHint').textContent));
+  assert.ok(d.getElementById('smxTagSede').hidden, 'no dice "Tu sede habitual"');
+  assert.strictEqual(d.querySelector('.smx-sum-clase span').textContent, 'Quiz');
+  d.querySelectorAll('.smx-hour')[4].click();
+  await esperar(200);
+  assert.strictEqual(d.getElementById('smxConfirm').textContent, 'Confirmar quiz');
+  d.getElementById('smxConfirm').click();
+  await esperar(400);
+  assert.strictEqual(w.localStorage.getItem('smxSede'), '7', 'la sede habitual no cambia');
+  assert.strictEqual(w.localStorage.getItem('smxHora'), '06:00');
+  w.dispatchEvent(new w.Event('pagehide'));
+  assert.ok(/¡Quiz programado!/.test(d.getElementById('smxReservaPanel').textContent));
+});
+
+test('Inicio (wv0527): un quiz pendiente sale en "Por programar" marcado distinto', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  w.localStorage.setItem('smxResumen', JSON.stringify({
+    ts: Date.now(), tsProg: Date.now(), nivel: 'INGA2',
+    pendientes: [{ nro: 141, desc: 'Quiz Units 7·8 – A2', examen: 'quiz' }, { nro: 143, desc: 'Clase 37' }]
+  }));
+  correr(w);
+  await esperar(400);
+  const items = [...w.document.querySelectorAll('#smxPorProg .smx-item')];
+  assert.deepStrictEqual(items.map(b => b.querySelector('b').textContent), ['Quiz Units 7·8 – A2', 'Clase 37']);
+  assert.ok(items[0].classList.contains('examen') && /Quiz · sin programar/.test(items[0].textContent));
+  assert.ok(!items[1].classList.contains('examen'));
 });
 
 test('Programar clases (wv0613): en Tomadas la lista es solo para ver', async () => {

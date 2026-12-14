@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.25.1
+// @version      0.26.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -237,6 +237,12 @@ function smxPrincipal() {
     const pre = ((textos.find(Boolean) || '').toUpperCase().match(/[A-Z]{3}/) || [])[0];
     return pre ? pre.charAt(0) + pre.slice(1).toLowerCase() : 'Idioma';
   }
+
+  // Quiz / examen / test del plan ("QUIZ UNITS 7*8 - A2", "EXAMEN FINAL…"). Se muestran distinto
+  // a las clases y se programan en la opción "PROGRAMAR EXÁMENES/QUIZZES/TEST" de Selección de clases.
+  const ES_QUIZ = t => /\b(QUIZ(ZES)?|EX[AÁ]MEN(ES)?|EXAM|TEST|EVALUACI[OÓ]N)\b/i.test(t || '');
+  const tipoExamen = t => /QUIZ/i.test(t || '') ? 'quiz' : 'examen';
+  const SEDE_EXAMENES = /EX[AÁ]MEN|QUIZ/i;
 
   const FUENTE_CSS = `@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');`;
 
@@ -612,7 +618,7 @@ function smxPrincipal() {
       p.innerHTML = `
         <div class="smx-rp" role="dialog" aria-label="Clase programada">
           <div class="smx-rp-ok">✓</div>
-          <h3>¡Clase programada!</h3>
+          <h3>${r.examen === 'quiz' ? '¡Quiz programado!' : r.examen ? '¡Examen programado!' : '¡Clase programada!'}</h3>
           <p><b>${r.clase || 'Tu clase'}</b><br>${fechaTxt[0].toUpperCase() + fechaTxt.slice(1)} · ${h12(r.ini)} – ${h12(r.fin)}<br>Sede ${r.sede}</p>
           <div class="smx-rp-sec">Agregar a tu calendario</div>
           <div class="smx-rp-row">
@@ -1036,6 +1042,9 @@ function smxPrincipal() {
     const normal = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const input = $('smxSedeInput'), lista = $('smxSedeList');
     const nombreSede = v => (sedes.find(s => s.v === v) || {}).n || '';
+    const esSedeExamenes = v => SEDE_EXAMENES.test((sedes.find(s => s.v === v) || {}).raw || '');
+    // '' si se programa una clase; 'quiz' o 'examen' si es eso
+    const examenElegido = () => { const c = ls.get('smxClaseElegida'); return ES_QUIZ(c) ? tipoExamen(c) : ''; };
 
     function pintarLista(filtro) {
       const f = normal(filtro || '');
@@ -1188,11 +1197,15 @@ function smxPrincipal() {
       const tr = filas().find(r => r.dataset.gxrow === horaElegida);
       $('smxSumHora').textContent = tr ? `${hora12(txt(tr, 2))} – ${hora12(txt(tr, 3))}` : '—';
       const bloqueo = programacionCerrada() ? 'Ahora no se puede programar' : diaElegidoCerrado() ? 'Ese día no hay clases' : '';
+      const ex = examenElegido();
       $('smxConfirm').disabled = !tr || !!bloqueo;
-      $('smxConfirm').textContent = bloqueo || 'Confirmar clase';
+      $('smxConfirm').textContent = bloqueo || (ex ? `Confirmar ${ex}` : 'Confirmar clase');
       const hab = ls.get('smxSede');
-      $('smxTagSede').hidden = !(hab && hab === selSede.value);
-      $('smxSedeHint').textContent = hab && hab === selSede.value ? 'Tu sede habitual · escribe para buscar otra' : 'Escribe para buscar otra sede';
+      $('smxTagSede').hidden = !!ex || !(hab && hab === selSede.value);
+      $('smxSedeHint').textContent = ex
+        ? (esSedeExamenes(selSede.value) ? `Los quizzes y exámenes se programan en esta opción` : `Ojo: los quizzes y exámenes van en "Programar exámenes/quizzes/test"`)
+        : hab && hab === selSede.value ? 'Tu sede habitual · escribe para buscar otra' : 'Escribe para buscar otra sede';
+      root.querySelector('.smx-sum-clase span').textContent = ex === 'quiz' ? 'Quiz' : ex ? 'Examen' : 'Clase';
       // Dirección (o ciudad) de la sede elegida + enlace al mapa
       const opSede = selSede.options[selSede.selectedIndex];
       const rawSede = opSede ? opSede.text.trim() : '';
@@ -1217,9 +1230,11 @@ function smxPrincipal() {
       const t = setInterval(() => {
         if (tr.classList.contains('gx-row-selected')) {
           clearInterval(t);
-          // Recordar sede y hora para la próxima vez
-          ls.set('smxSede', selSede.value);
-          ls.set('smxHora', txt(tr, 2));
+          // Recordar sede y hora para la próxima vez (un quiz/examen no cambia la sede habitual)
+          if (!examenElegido()) {
+            ls.set('smxSede', selSede.value);
+            ls.set('smxHora', txt(tr, 2));
+          }
           console.log('[Smart UI] confirmar', nombreSede(selSede.value), selDia.value, txt(tr, 2));
           registrarReserva(tr);
           clicReal(btnConfirmar);
@@ -1242,6 +1257,7 @@ function smxPrincipal() {
       const nombre = nombreSede(selSede.value);
       const r = {
         clase: ls.get('smxClaseElegida') || '',
+        examen: examenElegido(),
         idioma: ls.get('smxIdioma') || '',
         sede: nombre, sedeV: selSede.value,
         dir: destinoSede(selSede.options[selSede.selectedIndex].text.trim()),
@@ -1277,8 +1293,9 @@ function smxPrincipal() {
     }, 'al pintar sede, día y hora');
 
     cuandoEsteListo(() => {
-      // Sede habitual: si la recordamos y no es la que trae el sistema, la ponemos (una vez)
-      const hab = ls.get('smxSede');
+      // Sede habitual: si la recordamos y no es la que trae el sistema, la ponemos (una vez).
+      // Si lo que se programa es un quiz/examen, va la opción "Programar exámenes/quizzes/test".
+      const hab = examenElegido() ? (sedes.find(s => SEDE_EXAMENES.test(s.raw)) || {}).v : ls.get('smxSede');
       const ultimo = +sessionStorage.getItem('smxSedeAplicada') || 0;
       if (hab && hab !== selSede.value && sedes.some(s => s.v === hab) && Date.now() - ultimo > 5000) {
         sessionStorage.setItem('smxSedeAplicada', String(Date.now())); // evita bucles
@@ -1383,6 +1400,16 @@ function smxPrincipal() {
       .smx-clase.off b { color: #9ca3af; }
       .smx-clase.off .radio { border-color: #e5e7eb; background: #f3f1ee; }
       .smx-clase.off:hover { border-color: #e5e7eb; }
+      /* Quiz / examen: ámbar, para que se distinga de las clases */
+      .smx-clase.examen { background: #fff8eb; border-color: #f2c66d; border-left: 5px solid #d97706; }
+      .smx-clase.examen:hover { border-color: #d97706; }
+      .smx-clase.examen.sel { background: #fff1d6; border: 2px solid #d97706; border-left-width: 6px; }
+      .smx-clase.examen.sel .radio { border-color: #d97706; background: #d97706; }
+      .smx-clase.examen.sel b { color: #92400e; }
+      .smx-clase.examen.off { background: #f3f1ee; border-color: #e5e7eb; border-left-color: #e5c48a; }
+      .smx-ex { display: inline-block; background: #fde7b8; color: #92400e; font-size: 11px; font-weight: 700;
+        padding: 2px 8px; border-radius: 999px; margin-bottom: 3px; letter-spacing: .02em; }
+      .smx-clase.off .smx-ex { background: #ece7e1; color: #9ca3af; }
       .smx-vacio { color: #6b7280; font-size: 14px; padding: 6px 0; }
       @media (min-width: 900px) {
         body { padding-left: 24px !important; padding-right: 24px !important; }
@@ -1536,7 +1563,6 @@ function smxPrincipal() {
     }, true); // fase de captura: corre antes que el sistema
 
     const ES_CLASE = t => /\b(CLASE|CLASS|LESSON|LE[ÇC]ON|LEZIONE|AULA|LEKTION)\s+\d+/i.test(t);
-    const ES_QUIZ = t => /\bQUIZ\b/i.test(t);   // provisional: Alex confirma el lunes cómo aparece
     const TOMADA = e => /tomad/i.test(e);
 
     /* ---------- Resumen para la pantalla de inicio (smxResumen) ----------
@@ -1570,8 +1596,9 @@ function smxPrincipal() {
           res.ultimaTomada = { clase: t.clase, fecha: t.fecha, hora: t.hora, sede: t.sede };
       } else if (v === '2') {
         const pend = todas.map(datos).filter(d => !TOMADA(d.estado));
-        // Solo "Clase N" (Smart Zone queda para otra entrega)
-        res.pendientes = pend.filter(d => ES_CLASE(d.clase)).slice(0, 3).map(d => ({ nro: d.nro, desc: d.clase }));
+        // "Clase N" y quizzes/exámenes (Smart Zone queda para otra entrega)
+        res.pendientes = pend.filter(d => ES_CLASE(d.clase) || ES_QUIZ(d.clase)).slice(0, 3)
+          .map(d => ES_QUIZ(d.clase) ? { nro: d.nro, desc: d.clase, examen: tipoExamen(d.clase) } : { nro: d.nro, desc: d.clase });
         const sig = pend.find(d => ES_CLASE(d.clase));
         if (sig) res.nivel = sig.nivel;
       } else return;
@@ -1636,14 +1663,15 @@ function smxPrincipal() {
       todas.forEach(tr => {
         const d = texto(tr, 5);
         if (!quiz && ES_QUIZ(d) && !TOMADA(texto(tr, 10))) quiz = tr;
-        else if (quiz && ES_CLASE(d)) bloqueadas.add(tr.dataset.gxrow);
+        else if (quiz && (ES_CLASE(d) || ES_QUIZ(d))) bloqueadas.add(tr.dataset.gxrow);
       });
       const nombreQuiz = quiz ? bonito(texto(quiz, 5)) : '';
       // Lo siguiente pendiente del plan (sin contar Smart Zone): ¿es un quiz?
       const siguiente = todas.find(tr => { const d = texto(tr, 5); return (ES_CLASE(d) || ES_QUIZ(d)) && !TOMADA(texto(tr, 10)); });
       const quizPrimero = !!siguiente && siguiente === quiz;
 
-      const filas = todas.filter(tr => ES_CLASE(texto(tr, 5))).slice(0, MAX);
+      // Clases y quizzes/exámenes (el quiz se puede elegir: es lo que hay que presentar)
+      const filas = todas.filter(tr => ES_CLASE(texto(tr, 5)) || ES_QUIZ(texto(tr, 5))).slice(0, MAX);
       primeraPendiente = null;
       let seleccionada = null;
       filas.forEach(tr => {
@@ -1656,17 +1684,20 @@ function smxPrincipal() {
       elegida = soloVer ? null : (elegida || seleccionada || primeraPendiente ||
         (filas.find(tr => !bloqueadas.has(tr.dataset.gxrow)) || {}).dataset?.gxrow || null);
 
+      const examen = tr => ES_QUIZ(texto(tr, 5)) ? tipoExamen(texto(tr, 5)) : '';
+      const ETI_EX = { quiz: '📝 Quiz', examen: '📝 Examen' };
       if (soloVer) lista.innerHTML = filas.map(tr =>
-        `<div class="smx-clase ver"><span class="txt"><b>${nombres[tr.dataset.gxrow]}</b>` +
+        `<div class="smx-clase ver${examen(tr) ? ' examen' : ''}"><span class="txt"><b>${nombres[tr.dataset.gxrow]}</b>` +
         `<small>N.º ${parseInt(texto(tr, 4), 10)} en tu plan</small></span><span class="ok">✓ Tomada</span></div>`
       ).join('') || '<div class="smx-vacio">Todavía no tienes clases tomadas.</div>';
       else lista.innerHTML = filas.map(tr => {
         const id = tr.dataset.gxrow, bloq = bloqueadas.has(id);
         const nro = parseInt(texto(tr, 4), 10), estado = texto(tr, 10);
+        const ex = examen(tr);
         const det = bloq ? `Primero presenta el ${nombreQuiz}` : `N.º ${nro} en tu plan` + (soloPend ? '' : ` · ${estado}`);
-        return `<button type="button" class="smx-clase${bloq ? ' off' : id === elegida ? ' sel' : ''}" data-v="${id}"
+        return `<button type="button" class="smx-clase${ex ? ' examen' : ''}${bloq ? ' off' : id === elegida ? ' sel' : ''}" data-v="${id}"
           role="radio" aria-checked="${id === elegida}"${bloq ? ' aria-disabled="true"' : ''}>
-          <span class="radio"></span><span class="txt"><b>${nombres[id]}</b><small>${det}</small></span>
+          <span class="radio"></span><span class="txt">${ex ? `<span class="smx-ex">${ETI_EX[ex]}</span>` : ''}<b>${nombres[id]}</b><small>${det}</small></span>
           ${id === primeraPendiente && soloPend ? '<span class="sig">Siguiente</span>' : ''}</button>`;
       }).join('') || '<div class="smx-vacio">No hay clases para mostrar.</div>';
       lista.setAttribute('role', soloVer ? 'list' : 'radiogroup');
@@ -1675,8 +1706,8 @@ function smxPrincipal() {
       let avisos = '';
       if (soloPend && programacionCerrada()) avisos += avisoHTML('smxAvisoHora', 'alto', ...AVISO_CERRADO);
       if (soloPend && quizPrimero) avisos += avisoHTML('smxAvisoQuiz', 'alto', '📝',
-        `Primero debes presentar el ${nombreQuiz}`,
-        'Smart no deja programar más clases hasta que ese quiz aparezca como <b>Tomado</b>.');
+        `Te toca presentar el ${nombreQuiz}`,
+        'Elígelo abajo y presiona <b>Asignar</b> para agendarlo. Smart no deja programar más clases hasta que aparezca como <b>Tomado</b>.');
       card.querySelector('#smxAvisos').innerHTML = avisos;
 
       if (elegida) seleccionarFila(elegida);
@@ -1796,6 +1827,9 @@ function smxPrincipal() {
       .smx-item b { display: block; font-size: 15px; }
       .smx-item small { color: #6b7280; font-size: 12px; }
       .smx-item .flecha { color: ${ROJO}; font-size: 20px; }
+      .smx-item.examen { background: #fff8eb; border-color: #f2c66d; border-left: 5px solid #d97706; }
+      .smx-item.examen .n { background: #fde7b8; font-size: 20px; }
+      .smx-item.examen small { color: #92400e; font-weight: 600; }
       .smx-nota { font-size: 11px; color: #9ca3af; margin: 10px 0 0; }
       .smx-volver { position: fixed; top: 10px; left: 10px; z-index: 100000; border: none; border-radius: 999px;
         background: #1f2937; color: #fff; padding: 8px 14px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
@@ -2071,11 +2105,11 @@ function smxPrincipal() {
         if (nv) nv.innerHTML = niveles.map(x => `<div class="smx-niv${x === (nivAct || '').toUpperCase() ? ' act' : ''}">${x}</div>`).join('');
 
         // Por programar
-        const pend = (res.pendientes || []).filter(p => /^Clase \d+/i.test(p.desc)).slice(0, 3);
+        const pend = (res.pendientes || []).filter(p => p.examen || /^Clase \d+/i.test(p.desc)).slice(0, 3);
         $h('smxPorProg').innerHTML = pend.length ? `
           <div class="smx-sec"><h3>Por programar</h3><button type="button" data-a="prog">Ver todas</button></div>
-          ${pend.map(p => `<button type="button" class="smx-item" data-a="prog"><span class="n">${p.nro}</span>
-            <span class="t"><b>${p.desc}</b><small>Sin programar</small></span><span class="flecha">›</span></button>`).join('')}` : '';
+          ${pend.map(p => `<button type="button" class="smx-item${p.examen ? ' examen' : ''}" data-a="prog"><span class="n">${p.examen ? '📝' : p.nro}</span>
+            <span class="t"><b>${p.desc}</b><small>${p.examen === 'quiz' ? 'Quiz · sin programar' : p.examen ? 'Examen · sin programar' : 'Sin programar'}</small></span><span class="flecha">›</span></button>`).join('')}` : '';
         $h('smxPorProg').querySelectorAll('[data-a="prog"]').forEach(b => b.addEventListener('click', () => abrirProgramar(b)));
       }
       const pintarSeguro = smxSeguro(pintarInicio, 'al pintar el inicio');
