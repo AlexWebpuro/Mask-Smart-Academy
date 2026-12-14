@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Turbo para clases Smart (no oficial)",
   "short_name": "Turbo Smart",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": "Interfaz más simple para programar clases en el sistema de la Academia de Idiomas Smart. No es oficial de Smart y no recopila datos.",
   "icons": {
     "48": "iconos/icono.svg",

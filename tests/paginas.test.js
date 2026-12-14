@@ -80,7 +80,7 @@ test('Programar clases (wv0613): lista de clases y quiz (sin select nativo), chi
   assert.deepStrictEqual(nombres, ['Clase 36', 'Quiz Units 7·8 – A2', 'Clase 37', 'Clase 38', 'Clase 39']);
   // El quiz se ve distinto (etiqueta y clase "examen") y se puede elegir
   assert.ok(items[1].classList.contains('examen') && !items[1].classList.contains('off'));
-  assert.strictEqual(items[1].querySelector('.smx-cinta').textContent, 'QUIZ', 'cinta roja y blanca');
+  assert.ok(items[1].querySelector('.ico svg') && /QUIZ · META DEL NIVEL/.test(items[1].querySelector('.eti').textContent), 'ícono y etiqueta del quiz');
   assert.ok(!items[0].classList.contains('examen'));
   // En el plan: Clase 36 → Quiz Units 7·8 → Clase 37…: la 36 elegida, lo de después del quiz bloqueado
   assert.ok(items[0].classList.contains('sel'), 'Clase 36 elegida');
@@ -461,7 +461,7 @@ test('Inicio (wv0527): tarjeta del próximo quiz con las clases que faltan (pend
   const caja = w.document.querySelector('#smxExamen .smx-exa');
   assert.ok(caja, 'tarjeta del próximo quiz');
   assert.strictEqual(caja.querySelector('.smx-anillo .c').textContent, '3clases');
-  assert.strictEqual(caja.querySelector('.smx-cinta').textContent, 'CAMINO A TU QUIZ');
+  assert.strictEqual(caja.querySelector('.eti').textContent, 'Camino a tu quiz');
   assert.ok(/Quiz Units 7·8/.test(caja.textContent) && /Te faltan 3 clases para presentarlo/.test(caja.textContent), caja.textContent);
 });
 
@@ -476,7 +476,7 @@ test('Inicio (wv0527): si el quiz ya está programado, dice cuándo', async () =
   correr(w);
   await esperar(400);
   const caja = w.document.querySelector('#smxExamen .smx-exa');
-  assert.strictEqual(caja.querySelector('.smx-cinta').textContent, 'QUIZ PROGRAMADO');
+  assert.strictEqual(caja.querySelector('.eti').textContent, 'quiz programado');
   assert.ok(/Mañana, sáb 21 de noviembre · 6:00 p\. m\./.test(caja.textContent), caja.textContent);
 });
 

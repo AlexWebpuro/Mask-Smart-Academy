@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.27.0
+// @version      0.28.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -251,12 +251,6 @@ function smxPrincipal() {
     return nros.size;
   }
   const ICO_QUIZ = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12l2 2 4-4"/></svg>';
-  // Cinta de advertencia roja y blanca (estilo "danger") para el quiz
-  const CSS_CINTA = `
-      .smx-cinta { display: flex; align-items: center; justify-content: center; height: 24px;
-        background: repeating-linear-gradient(135deg, #fff 0 12px, #c8161d 12px 24px); }
-      .smx-cinta span { background: #fff; color: #c8161d; border: 2px solid #c8161d; border-radius: 4px;
-        font-size: 10px; font-weight: 800; letter-spacing: .14em; padding: 1px 10px; line-height: 1.3; }`;
   const textoFaltan = n => n === 0 ? 'Es lo siguiente en tu plan' : n === 1 ? 'Falta 1 clase' : `Faltan ${n} clases`;
 
   const FUENTE_CSS = `@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');`;
@@ -1416,19 +1410,17 @@ function smxPrincipal() {
       .smx-clase.off .radio { border-color: #e5e7eb; background: #f3f1ee; }
       .smx-clase.off:hover { border-color: #e5e7eb; }
       /* Quiz / examen: ámbar, para que se distinga de las clases */
-      /* Quiz / examen: rojo Smart con cinta de advertencia roja y blanca */
-      ${CSS_CINTA}
-      .smx-clase.examen { display: block; padding: 0; overflow: hidden; background: #fdf2f2; border: 2px solid ${ROJO}; }
-      .smx-clase.examen .fila { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
+      /* Quiz / examen: tarjeta verde claro, solo el ícono en rojo (llama la atención sin robarse la pantalla) */
+      .smx-clase.examen { background: #eef5d9; border: 1px solid #d6e6ad; }
+      .smx-clase.examen:hover { border-color: #4d6b12; }
       .smx-clase.examen .ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: ${ROJO}; color: #fff;
         display: flex; align-items: center; justify-content: center; }
       .smx-clase.examen .ico svg { width: 20px; height: 20px; }
-      .smx-clase.examen small.eti { color: ${ROJO}; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+      .smx-clase.examen small.eti { color: #4d6b12; font-size: 11px; font-weight: 700; letter-spacing: .08em; margin: 0; }
       .smx-clase.examen .radio { border-color: ${ROJO}; }
-      .smx-clase.examen.sel { background: #fde4e4; border-width: 3px; padding: 0; }
-      .smx-clase.examen.off { background: #f3f1ee; border: 2px dashed #d6d0c8; }
-      .smx-clase.examen.off .smx-cinta { background: repeating-linear-gradient(135deg, #fff 0 12px, #d6d0c8 12px 24px); }
-      .smx-clase.examen.off .smx-cinta span { color: #9ca3af; border-color: #d6d0c8; }
+      .smx-clase.examen.sel { background: #e6f0c8; border: 2px solid #4d6b12; padding: 11px 13px; }
+      .smx-clase.examen.sel b { color: #1f2937; }
+      .smx-clase.examen.off { background: #f3f1ee; border: 1px dashed #d6d0c8; }
       .smx-clase.examen.off .ico { background: #d6d0c8; }
       .smx-clase.examen.off small.eti { color: #9ca3af; }
       .smx-vacio { color: #6b7280; font-size: 14px; padding: 6px 0; }
@@ -1734,9 +1726,8 @@ function smxPrincipal() {
         const attrs = `data-v="${id}" role="radio" aria-checked="${id === elegida}"${bloq ? ' aria-disabled="true"' : ''}`;
         const cls = bloq ? ' off' : id === elegida ? ' sel' : '';
         if (ex) return `<button type="button" class="smx-clase examen${cls}" ${attrs}>
-          <span class="smx-cinta"><span>${ETI_EX[ex]}</span></span>
-          <span class="fila"><span class="ico">${ICO_QUIZ}</span><span class="txt"><small class="eti">${ETI_EX[ex]} · META DEL NIVEL</small>
-          <b>${nombres[id]}</b><small>${det}</small></span>${sig}<span class="radio"></span></span></button>`;
+          <span class="ico">${ICO_QUIZ}</span><span class="txt"><small class="eti">${ETI_EX[ex]} · META DEL NIVEL</small>
+          <b>${nombres[id]}</b><small>${det}</small></span>${sig}<span class="radio"></span></button>`;
         return `<button type="button" class="smx-clase${cls}" ${attrs}>
           <span class="radio"></span><span class="txt"><b>${nombres[id]}</b><small>${det}</small></span>${sig}</button>`;
       }).join('') || '<div class="smx-vacio">No hay clases para mostrar.</div>';
@@ -1867,24 +1858,23 @@ function smxPrincipal() {
       .smx-item b { display: block; font-size: 15px; }
       .smx-item small { color: #6b7280; font-size: 12px; }
       .smx-item .flecha { color: ${ROJO}; font-size: 20px; }
-      ${CSS_CINTA}
-      .smx-exa { display: block; width: calc(100% - 24px); margin: 14px 12px 0; padding: 0; overflow: hidden; text-align: left; cursor: pointer;
-        background: ${ROJO}; color: #fff; border: none; border-radius: 20px; box-shadow: 0 12px 28px rgba(200,22,29,.30); }
-      .smx-exa:hover { filter: brightness(1.05); }
-      .smx-exa .cuerpo { display: flex; align-items: center; gap: 16px; padding: 16px 18px 18px; }
-      .smx-anillo { position: relative; flex: none; width: 72px; height: 72px; }
-      .smx-anillo svg { width: 72px; height: 72px; display: block; transform: rotate(-90deg); }
-      .smx-anillo .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .smx-exa { display: flex; align-items: center; gap: 14px; width: calc(100% - 24px); margin: 14px 12px 0; padding: 16px;
+        text-align: left; cursor: pointer; background: #eef5d9; color: #1f2937; border: 1px solid #d6e6ad; border-radius: 20px; }
+      .smx-exa:hover { border-color: #4d6b12; }
+      .smx-anillo { position: relative; flex: none; width: 68px; height: 68px; }
+      .smx-anillo svg { width: 68px; height: 68px; display: block; transform: rotate(-90deg); }
+      .smx-anillo .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: ${ROJO}; }
       .smx-anillo b { font-size: 22px; line-height: 1; font-weight: 700; }
-      .smx-anillo small { font-size: 10px; }
+      .smx-anillo small { font-size: 10px; color: #6b7280; }
       .smx-exa .t { flex: 1; min-width: 0; }
+      .smx-exa .t small { display: block; font-size: 11px; font-weight: 700; color: #4d6b12; letter-spacing: .08em; text-transform: uppercase; }
       .smx-exa .t b { display: block; font-size: 17px; }
-      .smx-exa .det { display: block; font-size: 13px; opacity: .95; margin-top: 1px; }
-      .smx-exa .flecha { font-size: 24px; }
-      .smx-item.examen { border: 2px solid ${ROJO}; background: #fdf2f2; }
+      .smx-exa .det { display: block; font-size: 13px; color: #4b5563; margin-top: 1px; }
+      .smx-exa .flecha { font-size: 24px; color: #4d6b12; }
+      .smx-item.examen { border-color: #d6e6ad; background: #eef5d9; }
       .smx-item.examen .n { background: ${ROJO}; color: #fff; border-radius: 50%; }
       .smx-item.examen .n svg { width: 22px; height: 22px; }
-      .smx-item.examen small { color: ${ROJO}; font-weight: 600; }
+      .smx-item.examen small { color: #4d6b12; font-weight: 600; }
       .smx-nota { font-size: 11px; color: #9ca3af; margin: 10px 0 0; }
       .smx-volver { position: fixed; top: 10px; left: 10px; z-index: 100000; border: none; border-radius: 999px;
         background: #1f2937; color: #fff; padding: 8px 14px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
@@ -2174,29 +2164,27 @@ function smxPrincipal() {
             }
           }
           const hechas = total ? total - faltan : 0;
-          let cinta, det, centro, avance;
+          let etiqueta, det, centro, avance;
           if (exProg) {
             const f = aFecha(exProg.fecha, exProg.hora);
-            cinta = `${nombreTipo} programado`; centro = '<b>✓</b>'; avance = 1;
+            etiqueta = `${nombreTipo} programado`; centro = '<b>✓</b>'; avance = 1;
             det = `${cuando(exProg.fecha)}, ${DIAS3[f.getDay()].toLowerCase()} ${f.getDate()} de ${MESES[f.getMonth()]} · ${h12(exProg.hora)}`;
           } else if (faltan === 0) {
-            cinta = `¡Te toca tu ${nombreTipo}!`; centro = '<b>¡Ya!</b>'; avance = 1;
+            etiqueta = `¡Te toca tu ${nombreTipo}!`; centro = '<b>¡Ya!</b>'; avance = 1;
             det = 'Prográmalo ya';
           } else {
-            cinta = `Camino a tu ${nombreTipo}`; centro = `<b>${faltan}</b><small>${faltan === 1 ? 'clase' : 'clases'}</small>`;
+            etiqueta = `Camino a tu ${nombreTipo}`; centro = `<b>${faltan}</b><small>${faltan === 1 ? 'clase' : 'clases'}</small>`;
             avance = total ? hechas / total : 0;
             det = total && hechas > 0 ? `Llevas ${hechas} de ${total} clases.${faltan <= 2 ? ' ¡Ya casi!' : ''}`
               : `Te ${faltan === 1 ? 'falta 1 clase' : `faltan ${faltan} clases`} para presentarlo`;
           }
           const C = 188.5; // 2πr con r = 30
           cajaEx.innerHTML = `<button type="button" class="smx-exa" data-a="prog">
-            <span class="smx-cinta"><span>${cinta.toUpperCase()}</span></span>
-            <span class="cuerpo">
-              <span class="smx-anillo"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="8"/>
-                <circle cx="36" cy="36" r="30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(avance * C).toFixed(1)} ${C}"${avance ? '' : ' opacity="0"'}/></svg>
-                <span class="c">${centro}</span></span>
-              <span class="t"><b>${ex.nombre}</b><span class="det">${det}</span></span>
-              <span class="flecha">›</span></span></button>`;
+            <span class="smx-anillo"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="#fff" stroke="#f6d5d6" stroke-width="7"/>
+              <circle cx="36" cy="36" r="30" fill="none" stroke="${ROJO}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(avance * C).toFixed(1)} ${C}"${avance ? '' : ' opacity="0"'}/></svg>
+              <span class="c">${centro}</span></span>
+            <span class="t"><small class="eti">${etiqueta}</small><b>${ex.nombre}</b><span class="det">${det}</span></span>
+            <span class="flecha">›</span></button>`;
           cajaEx.querySelector('[data-a="prog"]').addEventListener('click', e => abrirProgramar(e.currentTarget));
         } else cajaEx.innerHTML = '';
 
