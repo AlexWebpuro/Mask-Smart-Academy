@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.28.1
+// @version      0.28.2
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -1394,7 +1394,7 @@ function smxPrincipal() {
       .smx-label { display: block; font-size: 13px; font-weight: 600; color: #6b7280; margin-bottom: 8px; }
       /* Lista de clases (reemplaza el select nativo) */
       .smx-clases { display: flex; flex-direction: column; gap: 8px; }
-      .smx-clase { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+      .smx-clase { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; text-align: left; cursor: pointer;
         background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px 14px; transition: all .15s; }
       .smx-clase:hover { border-color: ${ROJO}; }
       .smx-clase .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #d1d5db; background: #fff; }
@@ -1446,6 +1446,7 @@ function smxPrincipal() {
         padding: 3px 10px; border-radius: 999px; }
       body.smx-ver #BUTTON1, body.smx-ver #BUTTON2 { display: none !important; }
       body.smx-ver .smx-hint { display: none; }
+      body.smx-ver .smx-num { display: none; }   /* en Tomadas no hay pasos que seguir */
       .smx-hint { margin-top: 10px; font-size: 13px; color: #6b7280; }
       ${CSS_COMUN}
     `);
@@ -1718,8 +1719,8 @@ function smxPrincipal() {
       const examen = tr => ES_QUIZ(texto(tr, 5)) ? tipoExamen(texto(tr, 5)) : '';
       const ETI_EX = { quiz: 'QUIZ', examen: 'EXAMEN' };
       if (soloVer) lista.innerHTML = filas.map(tr =>
-        `<div class="smx-clase ver"><span class="txt"><b>${examen(tr) ? ETI_EX[examen(tr)] + ' · ' : ''}${nombres[tr.dataset.gxrow]}</b>` +
-        `<small>N.º ${parseInt(texto(tr, 4), 10)} en tu plan</small></span><span class="ok">✓ Tomada</span></div>`
+        `<div class="smx-clase ver"><span class="txt"><b>${nombres[tr.dataset.gxrow]}</b>` +
+        `<small>${examen(tr) === 'quiz' ? 'Quiz · ' : examen(tr) ? 'Examen · ' : ''}N.º ${parseInt(texto(tr, 4), 10)} en tu plan</small></span><span class="ok">✓ Tomada</span></div>`
       ).join('') || '<div class="smx-vacio">Todavía no tienes clases tomadas.</div>';
       else lista.innerHTML = filas.map(tr => {
         const id = tr.dataset.gxrow, bloq = bloqueadas.has(id);
