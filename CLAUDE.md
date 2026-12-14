@@ -146,8 +146,10 @@ HTML del celular usa `node tools/leer-celular.js` (borra `data-gxoldvalue`, los 
 
 - **Extensión de Firefox**: lista en `extension/` (Manifest V3, `world: "MAIN"` para ver `window.gx`,
   Firefox ≥ 128 y Android). `bash tools/empaquetar-extension.sh` → `dist/turbo-smart-<versión>.zip`
-  (copia el script y sincroniza la versión). Alex ya tiene cuenta en addons.mozilla.org; falta
-  subirla (requiere permiso de Smart). Política: `PRIVACIDAD.md`. Chrome: en pausa (Alex no quiere
+  (copia el script y sincroniza la versión). **Enviada a addons.mozilla.org el 14 dic 2026** como
+  "Modo Turbo para clases Smart" (v0.28.2), en revisión. Ícono: isotipo de Alex Monroy en rojo
+  (`extension/iconos/icono.svg`; el PNG de 128 px para la ficha sale con `magick`). Las versiones
+  nuevas se suben a mano como "Nueva versión" (no se actualiza sola desde GitHub). Política: `PRIVACIDAD.md`. Chrome: en pausa (Alex no quiere
   pagar los USD 5 por ahora). Si están la extensión y Tampermonkey, `window.smxTurboCargado` evita
   que arranque dos veces.
 - **Video explicativo en YouTube** de cómo instalarlo y usarlo (grabar con datos de prueba o
