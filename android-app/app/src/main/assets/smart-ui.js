@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.28.0
+// @version      0.28.1
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -369,6 +369,7 @@ function smxPrincipal() {
     .smx-aviso .ico { font-size: 20px; line-height: 1.2; flex: none; }
     .smx-aviso b { display: block; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
     .smx-aviso p { margin: 0; font-size: 13px; line-height: 1.45; }
+    .smx-aviso p b { display: inline; font-size: inherit; margin: 0; }   /* negrita dentro del texto, no título */
     .smx-aviso.alto { background: #fdecec; border-color: #f3b8bb; color: #7a0d12; }
     .smx-bar { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; justify-content: space-between;
       gap: 10px; background: #f5f2ee; padding: 10px 14px; margin: 0 0 4px; border-bottom: 1px solid #ece7e1; }
@@ -1418,6 +1419,7 @@ function smxPrincipal() {
       .smx-clase.examen .ico svg { width: 20px; height: 20px; }
       .smx-clase.examen small.eti { color: #4d6b12; font-size: 11px; font-weight: 700; letter-spacing: .08em; margin: 0; }
       .smx-clase.examen .radio { border-color: ${ROJO}; }
+      .smx-clase.examen .sig { background: #fff; }
       .smx-clase.examen.sel { background: #e6f0c8; border: 2px solid #4d6b12; padding: 11px 13px; }
       .smx-clase.examen.sel b { color: #1f2937; }
       .smx-clase.examen.off { background: #f3f1ee; border: 1px dashed #d6d0c8; }
@@ -1428,6 +1430,13 @@ function smxPrincipal() {
         body { padding-left: 24px !important; padding-right: 24px !important; }
         .smx-card, .smx-filtro { max-width: 1040px; }
         .smx-clases { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+        /* El quiz es lo importante: ocupa toda la fila y se ve más grande */
+        .smx-clase.examen { grid-column: 1 / -1; padding: 16px 20px; gap: 16px; }
+        .smx-clase.examen.sel { padding: 15px 19px; }
+        .smx-clase.examen .ico { width: 48px; height: 48px; }
+        .smx-clase.examen .ico svg { width: 24px; height: 24px; }
+        .smx-clase.examen b { font-size: 18px; }
+        .smx-clase.examen small { font-size: 13px; }
         .smx-bar { margin: 0 -24px 4px; padding: 14px 24px; }
       }
       /* Tomadas: solo para ver */

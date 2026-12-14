@@ -80,7 +80,7 @@ enlaces nuevos.
   seleccionada).
 - El sistema cierra a las 10 p. m. (no se puede probar en vivo de noche).
 
-## Qué hace hoy el script (v0.28.0)
+## Qué hace hoy el script (v0.28.1)
 
 1. **Modo Turbo / clásico**: un solo interruptor tipo switch abajo a la izquierda (encendido/apagado,
    `localStorage.smxUiOff`). En celular va centrado abajo y compensa el zoom (`visualViewport`), porque
