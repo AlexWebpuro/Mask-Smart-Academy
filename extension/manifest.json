@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Turbo para clases Smart (no oficial)",
+  "short_name": "Turbo Smart",
+  "version": "0.27.0",
+  "description": "Interfaz más simple para programar clases en el sistema de la Academia de Idiomas Smart. No es oficial de Smart y no recopila datos.",
+  "icons": {
+    "48": "iconos/icono.svg",
+    "96": "iconos/icono.svg",
+    "128": "iconos/icono.svg"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://schoolpack.smart.edu.co/*"],
+      "js": ["smart-mejorado.user.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "turbo-smart@mask-smart-academy",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": { "required": ["none"] }
+    },
+    "gecko_android": {
+      "strict_min_version": "128.0"
+    }
+  }
+}

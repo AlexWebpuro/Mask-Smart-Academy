@@ -80,7 +80,7 @@ enlaces nuevos.
   seleccionada).
 - El sistema cierra a las 10 p. m. (no se puede probar en vivo de noche).
 
-## Qué hace hoy el script (v0.26.0)
+## Qué hace hoy el script (v0.27.0)
 
 1. **Modo Turbo / clásico**: un solo interruptor tipo switch abajo a la izquierda (encendido/apagado,
    `localStorage.smxUiOff`). En celular va centrado abajo y compensa el zoom (`visualViewport`), porque
@@ -97,10 +97,14 @@ enlaces nuevos.
 5. **Programar clases** → tarjetas (no select) con las próximas 5 "Clase N"; filtro de estado en
    recuadro; Tomadas solo lectura; al abrir revisa Programadas y la última página de Tomadas
    (`sondear`). **Quizzes/exámenes** (`ES_QUIZ`: Quiz, Examen, Exam, Test, Evaluación) salen en la
-   lista en color ámbar con etiqueta "📝 Quiz/Examen" y se pueden elegir; lo que viene después del
+   lista con el diseño que eligió Alex: borde rojo, ícono rojo y **cinta de advertencia roja y blanca**
+   (`CSS_CINTA`), y se pueden elegir; lo que viene después del
    primer quiz pendiente sale bloqueado. Si lo siguiente es el quiz: aviso "Te toca presentar…".
    En Selección de clases, un quiz pone sola la opción "2. PROGRAMAR EXÁMENES/QUIZZES/TEST"
    (`SEDE_EXAMENES`) y **no** cambia la sede/hora habituales. También sale en "Por programar".
+   En el inicio, tarjeta roja **"Camino a tu quiz"** con anillo: cuántas clases faltan
+   (`clasesAntesDe`: pendientes + programadas antes del quiz, `smxResumen.proxExamen`) y cuántas
+   llevas desde el último quiz tomado (`ultQuiz`, sale de Tomadas; `tramo` guarda el total).
 6. **Selección de clases** → buscador de sedes, días (domingos y festivos de Colombia cerrados,
    `festivosCO`), horas, resumen y "Confirmar clase". Sábado ≥ 4 p. m. y domingo: no se programa
    (`programacionCerrada`). Recuerda sede y hora habituales (`smxSede`, `smxHora`).
@@ -140,8 +144,12 @@ HTML del celular usa `node tools/leer-celular.js` (borra `data-gxoldvalue`, los 
 
 ## Pendientes / ideas
 
-- **Extensión para Chrome y Firefox** (empaquetar el mismo script como WebExtension, Manifest V3,
-  y publicarla en Chrome Web Store y Firefox Add-ons). Requiere el permiso de Smart.
+- **Extensión de Firefox**: lista en `extension/` (Manifest V3, `world: "MAIN"` para ver `window.gx`,
+  Firefox ≥ 128 y Android). `bash tools/empaquetar-extension.sh` → `dist/turbo-smart-<versión>.zip`
+  (copia el script y sincroniza la versión). Alex ya tiene cuenta en addons.mozilla.org; falta
+  subirla (requiere permiso de Smart). Política: `PRIVACIDAD.md`. Chrome: en pausa (Alex no quiere
+  pagar los USD 5 por ahora). Si están la extensión y Tampermonkey, `window.smxTurboCargado` evita
+  que arranque dos veces.
 - **Video explicativo en YouTube** de cómo instalarlo y usarlo (grabar con datos de prueba o
   difuminando nombre y documento).
 - Confirmar en vivo que los quizzes se agendan en "2. PROGRAMAR EXÁMENES/QUIZZES/TEST" (dic 2026:

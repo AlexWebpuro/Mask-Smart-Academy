@@ -9,3 +9,7 @@ package-lock.json
 
 # Capturas del celular durante las pruebas: traen nombre y documento del estudiante
 capturas/
+
+# Extensión: el script se copia al empaquetar y el .zip no se sube
+extension/smart-mejorado.user.js
+dist/

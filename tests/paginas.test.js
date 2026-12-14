@@ -80,7 +80,7 @@ test('Programar clases (wv0613): lista de clases y quiz (sin select nativo), chi
   assert.deepStrictEqual(nombres, ['Clase 36', 'Quiz Units 7·8 – A2', 'Clase 37', 'Clase 38', 'Clase 39']);
   // El quiz se ve distinto (etiqueta y clase "examen") y se puede elegir
   assert.ok(items[1].classList.contains('examen') && !items[1].classList.contains('off'));
-  assert.strictEqual(items[1].querySelector('.smx-ex').textContent, '📝 Quiz');
+  assert.strictEqual(items[1].querySelector('.smx-cinta').textContent, 'QUIZ', 'cinta roja y blanca');
   assert.ok(!items[0].classList.contains('examen'));
   // En el plan: Clase 36 → Quiz Units 7·8 → Clase 37…: la 36 elegida, lo de después del quiz bloqueado
   assert.ok(items[0].classList.contains('sel'), 'Clase 36 elegida');
@@ -112,6 +112,7 @@ test('Programar clases (wv0613): si lo siguiente pendiente es un quiz, aviso jer
   // El quiz es lo siguiente: queda elegido, con "Siguiente", y la fila de Smart seleccionada para Asignar
   const sel = d.querySelector('.smx-clase.sel');
   assert.ok(sel && sel.classList.contains('examen') && /Quiz Units 7·8/.test(sel.textContent) && /Siguiente/.test(sel.textContent));
+  assert.ok(/Es lo siguiente en tu plan/.test(sel.textContent), 'el quiz dice que es lo siguiente');
   assert.ok(d.querySelector('#Grid1ContainerTbl tr[data-gxrow="0005"]').classList.contains('gx-row-selected'));
   d.getElementById('BUTTON1').click();
   assert.strictEqual(w.localStorage.getItem('smxClaseElegida'), 'Quiz Units 7·8 – A2');
@@ -433,4 +434,65 @@ test('Enlaces externos (Maps, Waze, calendario) se abren en una ventana nueva', 
   propio.addEventListener('click', ev => ev.preventDefault());
   propio.click();
   assert.strictEqual(abiertos.length, 2);
+});
+
+test('Programar clases (wv0613): la tarjeta del quiz dice cuántas clases faltan y lo guarda para el inicio', async () => {
+  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  correr(w);
+  await esperar(400);
+  const quiz = w.document.querySelector('.smx-clase.examen');
+  assert.ok(/Falta 1 clase/.test(quiz.textContent), quiz.textContent);   // la Clase 36 va antes
+  const res = JSON.parse(w.localStorage.getItem('smxResumen'));
+  assert.deepStrictEqual(res.proxExamen, { nro: 141, nombre: 'Quiz Units 7·8 – A2', tipo: 'quiz', antes: [140] });
+});
+
+test('Inicio (wv0527): tarjeta del próximo quiz con las clases que faltan (pendientes + programadas)', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  w.localStorage.setItem('smxResumen', JSON.stringify({
+    ts: Date.now(), tsProg: Date.now(), nivel: 'INGA2',
+    programadas: [{ nro: 138, clase: 'Clase 34', fecha: '2026-11-21', hora: '06:00', sede: 'Fiesta Suba' }],
+    proxExamen: { nro: 141, nombre: 'Quiz Units 7·8 – A2', tipo: 'quiz', antes: [139, 140] },
+    pendientes: []
+  }));
+  correr(w);
+  await esperar(400);
+  const caja = w.document.querySelector('#smxExamen .smx-exa');
+  assert.ok(caja, 'tarjeta del próximo quiz');
+  assert.strictEqual(caja.querySelector('.smx-anillo .c').textContent, '3clases');
+  assert.strictEqual(caja.querySelector('.smx-cinta').textContent, 'CAMINO A TU QUIZ');
+  assert.ok(/Quiz Units 7·8/.test(caja.textContent) && /Te faltan 3 clases para presentarlo/.test(caja.textContent), caja.textContent);
+});
+
+test('Inicio (wv0527): si el quiz ya está programado, dice cuándo', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  w.localStorage.setItem('smxResumen', JSON.stringify({
+    ts: Date.now(), tsProg: Date.now(),
+    programadas: [{ nro: 141, clase: 'Quiz Units 7·8 – A2', examen: 'quiz', fecha: '2026-11-21', hora: '18:00', sede: 'X' }],
+    proxExamen: { nro: 141, nombre: 'Quiz Units 7·8 – A2', tipo: 'quiz', antes: [] }
+  }));
+  correr(w);
+  await esperar(400);
+  const caja = w.document.querySelector('#smxExamen .smx-exa');
+  assert.strictEqual(caja.querySelector('.smx-cinta').textContent, 'QUIZ PROGRAMADO');
+  assert.ok(/Mañana, sáb 21 de noviembre · 6:00 p\. m\./.test(caja.textContent), caja.textContent);
+});
+
+test('Inicio (wv0527): el anillo muestra cuántas clases llevas desde el último quiz', async () => {
+  const w = cargar('wv0527-programacion.html', 'wv0527.aspx');
+  w.smxAhora = '2026-11-20T10:00';
+  w.localStorage.setItem('smxResumen', JSON.stringify({
+    ts: Date.now(), tsProg: Date.now(),
+    ultQuiz: { nro: 130, despues: 3 },
+    proxExamen: { nro: 141, nombre: 'Quiz Units 7·8 – A2', tipo: 'quiz', antes: [140] }
+  }));
+  correr(w);
+  await esperar(400);
+  const caja = w.document.querySelector('#smxExamen .smx-exa');
+  assert.ok(/Llevas 3 de 4 clases\. ¡Ya casi!/.test(caja.textContent), caja.textContent);
+  const arco = caja.querySelectorAll('.smx-anillo circle')[1];
+  assert.strictEqual(arco.getAttribute('stroke-dasharray'), '141.4 188.5', '3/4 del anillo');
+  assert.deepStrictEqual(JSON.parse(w.localStorage.getItem('smxResumen')).tramo, { nro: 141, total: 4 });
 });

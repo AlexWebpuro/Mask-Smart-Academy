@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.26.0
+// @version      0.27.0
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -243,6 +243,21 @@ function smxPrincipal() {
   const ES_QUIZ = t => /\b(QUIZ(ZES)?|EX[AÁ]MEN(ES)?|EXAM|TEST|EVALUACI[OÓ]N)\b/i.test(t || '');
   const tipoExamen = t => /QUIZ/i.test(t || '') ? 'quiz' : 'examen';
   const SEDE_EXAMENES = /EX[AÁ]MEN|QUIZ/i;
+  // Cuántas clases faltan antes del examen: las pendientes que van antes en el plan
+  // más las programadas (aún no tomadas) que también van antes. Sin repetir.
+  function clasesAntesDe(ex, pendNros, programadas) {
+    const nros = new Set((pendNros || []).filter(n => n < ex.nro));
+    (programadas || []).forEach(p => { if (p.nro && p.nro < ex.nro && !p.examen) nros.add(p.nro); });
+    return nros.size;
+  }
+  const ICO_QUIZ = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12l2 2 4-4"/></svg>';
+  // Cinta de advertencia roja y blanca (estilo "danger") para el quiz
+  const CSS_CINTA = `
+      .smx-cinta { display: flex; align-items: center; justify-content: center; height: 24px;
+        background: repeating-linear-gradient(135deg, #fff 0 12px, #c8161d 12px 24px); }
+      .smx-cinta span { background: #fff; color: #c8161d; border: 2px solid #c8161d; border-radius: 4px;
+        font-size: 10px; font-weight: 800; letter-spacing: .14em; padding: 1px 10px; line-height: 1.3; }`;
+  const textoFaltan = n => n === 0 ? 'Es lo siguiente en tu plan' : n === 1 ? 'Falta 1 clase' : `Faltan ${n} clases`;
 
   const FUENTE_CSS = `@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');`;
 
@@ -1401,15 +1416,21 @@ function smxPrincipal() {
       .smx-clase.off .radio { border-color: #e5e7eb; background: #f3f1ee; }
       .smx-clase.off:hover { border-color: #e5e7eb; }
       /* Quiz / examen: ámbar, para que se distinga de las clases */
-      .smx-clase.examen { background: #fff8eb; border-color: #f2c66d; border-left: 5px solid #d97706; }
-      .smx-clase.examen:hover { border-color: #d97706; }
-      .smx-clase.examen.sel { background: #fff1d6; border: 2px solid #d97706; border-left-width: 6px; }
-      .smx-clase.examen.sel .radio { border-color: #d97706; background: #d97706; }
-      .smx-clase.examen.sel b { color: #92400e; }
-      .smx-clase.examen.off { background: #f3f1ee; border-color: #e5e7eb; border-left-color: #e5c48a; }
-      .smx-ex { display: inline-block; background: #fde7b8; color: #92400e; font-size: 11px; font-weight: 700;
-        padding: 2px 8px; border-radius: 999px; margin-bottom: 3px; letter-spacing: .02em; }
-      .smx-clase.off .smx-ex { background: #ece7e1; color: #9ca3af; }
+      /* Quiz / examen: rojo Smart con cinta de advertencia roja y blanca */
+      ${CSS_CINTA}
+      .smx-clase.examen { display: block; padding: 0; overflow: hidden; background: #fdf2f2; border: 2px solid ${ROJO}; }
+      .smx-clase.examen .fila { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
+      .smx-clase.examen .ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: ${ROJO}; color: #fff;
+        display: flex; align-items: center; justify-content: center; }
+      .smx-clase.examen .ico svg { width: 20px; height: 20px; }
+      .smx-clase.examen small.eti { color: ${ROJO}; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+      .smx-clase.examen .radio { border-color: ${ROJO}; }
+      .smx-clase.examen.sel { background: #fde4e4; border-width: 3px; padding: 0; }
+      .smx-clase.examen.off { background: #f3f1ee; border: 2px dashed #d6d0c8; }
+      .smx-clase.examen.off .smx-cinta { background: repeating-linear-gradient(135deg, #fff 0 12px, #d6d0c8 12px 24px); }
+      .smx-clase.examen.off .smx-cinta span { color: #9ca3af; border-color: #d6d0c8; }
+      .smx-clase.examen.off .ico { background: #d6d0c8; }
+      .smx-clase.examen.off small.eti { color: #9ca3af; }
       .smx-vacio { color: #6b7280; font-size: 14px; padding: 6px 0; }
       @media (min-width: 900px) {
         body { padding-left: 24px !important; padding-right: 24px !important; }
@@ -1587,13 +1608,18 @@ function smxPrincipal() {
       };
       const v = sel.value;
       if (v === '3') {
-        res.programadas = todas.map(datos).filter(d => d.fecha).map(({ clase, fecha, hora, sede }) => ({ clase, fecha, hora, sede }));
+        res.programadas = todas.map(datos).filter(d => d.fecha)
+          .map(({ nro, clase, fecha, hora, sede }) => ({ nro, clase, fecha, hora, sede, ...(ES_QUIZ(clase) ? { examen: tipoExamen(clase) } : {}) }));
         res.tsProg = Date.now();
       } else if (v === '1') {
         const t = todas.map(datos).filter(d => d.fecha).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).pop();
         const prev = res.ultimaTomada;
         if (t && (!prev || (t.fecha + t.hora) >= (prev.fecha + prev.hora)))
           res.ultimaTomada = { clase: t.clase, fecha: t.fecha, hora: t.hora, sede: t.sede };
+        const tom = todas.map(datos).filter(d => d.nro).sort((a, b) => a.nro - b.nro);
+        const q = tom.filter(d => ES_QUIZ(d.clase)).pop();
+        if (q && (!res.ultQuiz || q.nro >= res.ultQuiz.nro))
+          res.ultQuiz = { nro: q.nro, despues: tom.filter(d => ES_CLASE(d.clase) && d.nro > q.nro).length };
       } else if (v === '2') {
         const pend = todas.map(datos).filter(d => !TOMADA(d.estado));
         // "Clase N" y quizzes/exámenes (Smart Zone queda para otra entrega)
@@ -1601,6 +1627,10 @@ function smxPrincipal() {
           .map(d => ES_QUIZ(d.clase) ? { nro: d.nro, desc: d.clase, examen: tipoExamen(d.clase) } : { nro: d.nro, desc: d.clase });
         const sig = pend.find(d => ES_CLASE(d.clase));
         if (sig) res.nivel = sig.nivel;
+        // Próximo quiz/examen y las clases pendientes que van antes (solo lo que se ve en esta página)
+        const ex = pend.find(d => ES_QUIZ(d.clase));
+        res.proxExamen = ex ? { nro: ex.nro, nombre: ex.clase, tipo: tipoExamen(ex.clase),
+          antes: pend.filter(d => ES_CLASE(d.clase) && d.nro < ex.nro).map(d => d.nro) } : null;
       } else return;
       res.ts = Date.now();
       try { localStorage.setItem('smxResumen', JSON.stringify(res)); } catch (e) {}
@@ -1685,20 +1715,30 @@ function smxPrincipal() {
         (filas.find(tr => !bloqueadas.has(tr.dataset.gxrow)) || {}).dataset?.gxrow || null);
 
       const examen = tr => ES_QUIZ(texto(tr, 5)) ? tipoExamen(texto(tr, 5)) : '';
-      const ETI_EX = { quiz: '📝 Quiz', examen: '📝 Examen' };
+      const ETI_EX = { quiz: 'QUIZ', examen: 'EXAMEN' };
       if (soloVer) lista.innerHTML = filas.map(tr =>
-        `<div class="smx-clase ver${examen(tr) ? ' examen' : ''}"><span class="txt"><b>${nombres[tr.dataset.gxrow]}</b>` +
+        `<div class="smx-clase ver"><span class="txt"><b>${examen(tr) ? ETI_EX[examen(tr)] + ' · ' : ''}${nombres[tr.dataset.gxrow]}</b>` +
         `<small>N.º ${parseInt(texto(tr, 4), 10)} en tu plan</small></span><span class="ok">✓ Tomada</span></div>`
       ).join('') || '<div class="smx-vacio">Todavía no tienes clases tomadas.</div>';
       else lista.innerHTML = filas.map(tr => {
         const id = tr.dataset.gxrow, bloq = bloqueadas.has(id);
         const nro = parseInt(texto(tr, 4), 10), estado = texto(tr, 10);
         const ex = examen(tr);
-        const det = bloq ? `Primero presenta el ${nombreQuiz}` : `N.º ${nro} en tu plan` + (soloPend ? '' : ` · ${estado}`);
-        return `<button type="button" class="smx-clase${ex ? ' examen' : ''}${bloq ? ' off' : id === elegida ? ' sel' : ''}" data-v="${id}"
-          role="radio" aria-checked="${id === elegida}"${bloq ? ' aria-disabled="true"' : ''}>
-          <span class="radio"></span><span class="txt">${ex ? `<span class="smx-ex">${ETI_EX[ex]}</span>` : ''}<b>${nombres[id]}</b><small>${det}</small></span>
-          ${id === primeraPendiente && soloPend ? '<span class="sig">Siguiente</span>' : ''}</button>`;
+        let det = bloq ? `Primero presenta el ${nombreQuiz}` : `N.º ${nro} en tu plan` + (soloPend ? '' : ` · ${estado}`);
+        if (ex && tr === quiz && soloPend) {
+          const pendNros = todas.filter(r => ES_CLASE(texto(r, 5)) && !TOMADA(texto(r, 10))).map(r => parseInt(texto(r, 4), 10));
+          let rs; try { rs = JSON.parse(localStorage.getItem('smxResumen') || '{}') || {}; } catch (e) { rs = {}; }
+          det = textoFaltan(clasesAntesDe({ nro }, pendNros, rs.programadas)) + ` · N.º ${nro}`;
+        }
+        const sig = id === primeraPendiente && soloPend ? '<span class="sig">Siguiente</span>' : '';
+        const attrs = `data-v="${id}" role="radio" aria-checked="${id === elegida}"${bloq ? ' aria-disabled="true"' : ''}`;
+        const cls = bloq ? ' off' : id === elegida ? ' sel' : '';
+        if (ex) return `<button type="button" class="smx-clase examen${cls}" ${attrs}>
+          <span class="smx-cinta"><span>${ETI_EX[ex]}</span></span>
+          <span class="fila"><span class="ico">${ICO_QUIZ}</span><span class="txt"><small class="eti">${ETI_EX[ex]} · META DEL NIVEL</small>
+          <b>${nombres[id]}</b><small>${det}</small></span>${sig}<span class="radio"></span></span></button>`;
+        return `<button type="button" class="smx-clase${cls}" ${attrs}>
+          <span class="radio"></span><span class="txt"><b>${nombres[id]}</b><small>${det}</small></span>${sig}</button>`;
       }).join('') || '<div class="smx-vacio">No hay clases para mostrar.</div>';
       lista.setAttribute('role', soloVer ? 'list' : 'radiogroup');
 
@@ -1827,9 +1867,24 @@ function smxPrincipal() {
       .smx-item b { display: block; font-size: 15px; }
       .smx-item small { color: #6b7280; font-size: 12px; }
       .smx-item .flecha { color: ${ROJO}; font-size: 20px; }
-      .smx-item.examen { background: #fff8eb; border-color: #f2c66d; border-left: 5px solid #d97706; }
-      .smx-item.examen .n { background: #fde7b8; font-size: 20px; }
-      .smx-item.examen small { color: #92400e; font-weight: 600; }
+      ${CSS_CINTA}
+      .smx-exa { display: block; width: calc(100% - 24px); margin: 14px 12px 0; padding: 0; overflow: hidden; text-align: left; cursor: pointer;
+        background: ${ROJO}; color: #fff; border: none; border-radius: 20px; box-shadow: 0 12px 28px rgba(200,22,29,.30); }
+      .smx-exa:hover { filter: brightness(1.05); }
+      .smx-exa .cuerpo { display: flex; align-items: center; gap: 16px; padding: 16px 18px 18px; }
+      .smx-anillo { position: relative; flex: none; width: 72px; height: 72px; }
+      .smx-anillo svg { width: 72px; height: 72px; display: block; transform: rotate(-90deg); }
+      .smx-anillo .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .smx-anillo b { font-size: 22px; line-height: 1; font-weight: 700; }
+      .smx-anillo small { font-size: 10px; }
+      .smx-exa .t { flex: 1; min-width: 0; }
+      .smx-exa .t b { display: block; font-size: 17px; }
+      .smx-exa .det { display: block; font-size: 13px; opacity: .95; margin-top: 1px; }
+      .smx-exa .flecha { font-size: 24px; }
+      .smx-item.examen { border: 2px solid ${ROJO}; background: #fdf2f2; }
+      .smx-item.examen .n { background: ${ROJO}; color: #fff; border-radius: 50%; }
+      .smx-item.examen .n svg { width: 22px; height: 22px; }
+      .smx-item.examen small { color: ${ROJO}; font-weight: 600; }
       .smx-nota { font-size: 11px; color: #9ca3af; margin: 10px 0 0; }
       .smx-volver { position: fixed; top: 10px; left: 10px; z-index: 100000; border: none; border-radius: 999px;
         background: #1f2937; color: #fff; padding: 8px 14px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
@@ -1865,6 +1920,8 @@ function smxPrincipal() {
         .smx-saludo p { color: #6b7280; font-size: 14px; }
         .smx-hc { margin: 0; }
         #smxPorProg { grid-column: 1 / -1; }
+        .smx-exa { margin: 0; width: 100%; }
+        #smxExamen:empty { display: none; }
         .smx-sec { margin: 6px 0 10px; }
         .smx-item { margin: 0 0 8px; width: 100%; }
       }
@@ -2014,6 +2071,7 @@ function smxPrincipal() {
         </div>
         <div class="smx-saludo"><h1>Hola, ${nombres || 'bienvenido'} 👋</h1>${documento ? `<p>Documento ${documento}</p>` : ''}</div>
         <div class="smx-hc flota" id="smxProxima"></div>
+        <div id="smxExamen"></div>
         <div class="smx-acc">
           <button type="button" class="smx-a" id="smxAccProg"><span style="background:#fdecec;color:${ROJO}">${ICO.prog}</span>Programar</button>
           <button type="button" class="smx-a" id="smxAccHor"><span style="background:#e6f2ef;color:#2f7d6b">${ICO.reloj}</span>Horario</button>
@@ -2099,6 +2157,49 @@ function smxPrincipal() {
         if (res.ts) caja.insertAdjacentHTML('beforeend', `<p class="smx-nota">Actualizado ${new Date(res.ts).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>`);
         caja.querySelectorAll('[data-a="prog"]').forEach(b => b.addEventListener('click', () => abrirProgramar(b)));
 
+        // Próximo quiz/examen: cuántas clases faltan (o cuándo es, si ya está programado)
+        const ex = res.proxExamen;
+        const exProg = ex && futuras.find(p => (p.nro && p.nro === ex.nro) || p.clase === ex.nombre);
+        const cajaEx = $h('smxExamen');
+        if (ex) {
+          const faltan = clasesAntesDe(ex, ex.antes, res.programadas);
+          const nombreTipo = ex.tipo === 'quiz' ? 'quiz' : 'examen';
+          // Tramo: clases entre el último quiz tomado y este (tomadas después de aquel + las que faltan)
+          let total = 0;
+          if (res.ultQuiz && res.ultQuiz.nro < ex.nro) {
+            total = Math.max(res.ultQuiz.despues + faltan, res.tramo && res.tramo.nro === ex.nro ? res.tramo.total : 0);
+            if (!res.tramo || res.tramo.nro !== ex.nro || res.tramo.total !== total) {
+              res.tramo = { nro: ex.nro, total };
+              try { localStorage.setItem('smxResumen', JSON.stringify(res)); } catch (e) {}
+            }
+          }
+          const hechas = total ? total - faltan : 0;
+          let cinta, det, centro, avance;
+          if (exProg) {
+            const f = aFecha(exProg.fecha, exProg.hora);
+            cinta = `${nombreTipo} programado`; centro = '<b>✓</b>'; avance = 1;
+            det = `${cuando(exProg.fecha)}, ${DIAS3[f.getDay()].toLowerCase()} ${f.getDate()} de ${MESES[f.getMonth()]} · ${h12(exProg.hora)}`;
+          } else if (faltan === 0) {
+            cinta = `¡Te toca tu ${nombreTipo}!`; centro = '<b>¡Ya!</b>'; avance = 1;
+            det = 'Prográmalo ya';
+          } else {
+            cinta = `Camino a tu ${nombreTipo}`; centro = `<b>${faltan}</b><small>${faltan === 1 ? 'clase' : 'clases'}</small>`;
+            avance = total ? hechas / total : 0;
+            det = total && hechas > 0 ? `Llevas ${hechas} de ${total} clases.${faltan <= 2 ? ' ¡Ya casi!' : ''}`
+              : `Te ${faltan === 1 ? 'falta 1 clase' : `faltan ${faltan} clases`} para presentarlo`;
+          }
+          const C = 188.5; // 2πr con r = 30
+          cajaEx.innerHTML = `<button type="button" class="smx-exa" data-a="prog">
+            <span class="smx-cinta"><span>${cinta.toUpperCase()}</span></span>
+            <span class="cuerpo">
+              <span class="smx-anillo"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="8"/>
+                <circle cx="36" cy="36" r="30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(avance * C).toFixed(1)} ${C}"${avance ? '' : ' opacity="0"'}/></svg>
+                <span class="c">${centro}</span></span>
+              <span class="t"><b>${ex.nombre}</b><span class="det">${det}</span></span>
+              <span class="flecha">›</span></span></button>`;
+          cajaEx.querySelector('[data-a="prog"]').addEventListener('click', e => abrirProgramar(e.currentTarget));
+        } else cajaEx.innerHTML = '';
+
         // Niveles del plan (el actual sale del nivel de la siguiente pendiente, p. ej. INGA2 → A2)
         const nivAct = ((res.nivel || '').match(/([A-C][12])$/i) || [])[1];
         const nv = $h('smxNiveles');
@@ -2108,7 +2209,7 @@ function smxPrincipal() {
         const pend = (res.pendientes || []).filter(p => p.examen || /^Clase \d+/i.test(p.desc)).slice(0, 3);
         $h('smxPorProg').innerHTML = pend.length ? `
           <div class="smx-sec"><h3>Por programar</h3><button type="button" data-a="prog">Ver todas</button></div>
-          ${pend.map(p => `<button type="button" class="smx-item${p.examen ? ' examen' : ''}" data-a="prog"><span class="n">${p.examen ? '📝' : p.nro}</span>
+          ${pend.map(p => `<button type="button" class="smx-item${p.examen ? ' examen' : ''}" data-a="prog"><span class="n">${p.examen ? ICO_QUIZ : p.nro}</span>
             <span class="t"><b>${p.desc}</b><small>${p.examen === 'quiz' ? 'Quiz · sin programar' : p.examen ? 'Examen · sin programar' : 'Sin programar'}</small></span><span class="flecha">›</span></button>`).join('')}` : '';
         $h('smxPorProg').querySelectorAll('[data-a="prog"]').forEach(b => b.addEventListener('click', () => abrirProgramar(b)));
       }
@@ -2164,6 +2265,10 @@ function smxPrincipal() {
   cuandoEsteListo(() => marcaActiva('⚡ Turbo · otra página'));
 }
 
-const smxArrancar = smxSeguro(smxPrincipal, 'al iniciar');
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', smxArrancar);
-else smxArrancar();
+// Si hay dos copias instaladas (la extensión y Tampermonkey), arranca solo la primera
+if (!window.smxTurboCargado) {
+  window.smxTurboCargado = true;
+  const smxArrancar = smxSeguro(smxPrincipal, 'al iniciar');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', smxArrancar);
+  else smxArrancar();
+}
