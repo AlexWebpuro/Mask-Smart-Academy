@@ -13,7 +13,8 @@ que sea más fácil de usar. Todas las acciones las sigue haciendo el sistema de
   fechas y horas de tus próximas clases y quizzes. Esa información nunca sale de tu equipo y se
   borra al desinstalar la extensión o borrar los datos del sitio.
 - Solo funciona en `https://schoolpack.smart.edu.co/`.
-- Las fuentes tipográficas se cargan desde Google Fonts, como cualquier página web.
+- La extensión no hace peticiones a ningún servidor externo: usa la fuente del sistema. (La versión
+  para Tampermonkey carga la fuente Poppins desde Google Fonts.)
 
 Contacto: a través de los issues del repositorio
 https://github.com/AlexWebpuro/Mask-Smart-Academy

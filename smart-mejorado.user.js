@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Smart – UI mejorada
 // @namespace    alexmonroy.smart
-// @version      0.28.2
+// @version      0.28.3
 // @description  Salta directo a Programación, filtra clases pendientes y moderniza el estilo
 // @match        https://schoolpack.smart.edu.co/*
 // @updateURL    https://raw.githubusercontent.com/AlexWebpuro/Mask-Smart-Academy/main/smart-mejorado.user.js
@@ -32,6 +32,20 @@
   }
 })();
 
+/* ================= HTML seguro =================
+   Todo HTML que armamos pasa por smxHTML(): se interpreta con DOMParser (los <script> no corren)
+   y reemplaza el contenido del elemento. Cualquier texto que venga de Smart o de localStorage
+   (nombres, sedes, clases…) va escapado con smxEsc() antes de entrar a una plantilla. */
+function smxEsc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function smxNodos(html) {
+  const doc = new DOMParser().parseFromString('<!DOCTYPE html><body>' + html, 'text/html');
+  return [...doc.body.childNodes];
+}
+function smxHTML(el, html) { if (el) el.replaceChildren(...smxNodos(html)); }
+function smxHTMLAlFinal(el, html) { if (el) el.append(...smxNodos(html)); }
+
 /* ================= Red de seguridad =================
    Somos un experimento: si algo de la UI mejorada falla, se avisa en la ventana principal
    y se ofrece volver a la versión normal de Smart (smxUiOff = '1' + recargar). */
@@ -43,11 +57,10 @@ function smxFallo(motivo, err) {
   const caja = top.createElement('div');
   caja.id = 'smxFallo';
   caja.setAttribute('role', 'alert');
-  caja.innerHTML =
-    '<b>Algo no salió bien con el modo Turbo.</b>' +
+  smxHTML(caja, '<b>Algo no salió bien con el modo Turbo.</b>' +
     '<span>Puedes seguir en el modo clásico de Smart; todo funciona igual.</span>' +
     '<div><button type="button" data-a="normal">Cambiar a modo clásico</button>' +
-    '<button type="button" data-a="cerrar">Seguir aquí</button></div>';
+    '<button type="button" data-a="cerrar">Seguir aquí</button></div>');
   Object.assign(caja.style, {
     position: 'fixed', left: '12px', right: '12px', bottom: '64px', zIndex: 100001, maxWidth: '460px',
     margin: '0 auto', background: '#fff', color: '#1f2937', borderLeft: '5px solid #c8161d',
@@ -121,15 +134,14 @@ function smxPrincipal() {
       b.setAttribute('role', 'switch');
       b.setAttribute('aria-checked', String(!UI_OFF));
       b.title = UI_OFF ? 'Prender el modo Turbo' : 'Apagar el modo Turbo (ver Smart como siempre)';
-      b.innerHTML =
-        `<span style="font-size:14px">${UI_OFF ? '🐢' : '⚡'}</span>` +
+      smxHTML(b, `<span style="font-size:14px">${UI_OFF ? '🐢' : '⚡'}</span>` +
         `<span style="display:flex;flex-direction:column;line-height:1.15;text-align:left">` +
           `<b style="font-size:12px">Modo Turbo</b>` +
           `<small style="font-size:11px;font-weight:600;opacity:.85">${UI_OFF ? 'Apagado · versión clásica' : 'Encendido'}</small></span>` +
         `<span aria-hidden="true" style="position:relative;flex:none;width:38px;height:22px;border-radius:999px;` +
           `background:${UI_OFF ? '#d1d5db' : '#34c759'};transition:background .2s">` +
           `<span style="position:absolute;top:3px;left:${UI_OFF ? '3px' : '19px'};width:16px;height:16px;border-radius:50%;` +
-          `background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span>`;
+          `background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span></span>`);
       Object.assign(b.style, pill, {
         display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 10px 7px 12px',
         background: UI_OFF ? '#fff' : '#1f2937', color: UI_OFF ? '#374151' : '#fff',
@@ -394,14 +406,14 @@ function smxPrincipal() {
   const avisarListo = () => { try { window.top.smxModalListo && window.top.smxModalListo(); } catch (e) {} };
   const avisarCargando = (texto, ms) => { try { window.top.smxLoaderModal && window.top.smxLoaderModal(texto, ms); } catch (e) {} };
   const avisoHTML = (id, clase, ico, titulo, texto) =>
-    `<div class="smx-aviso ${clase}" id="${id}" role="status"><span class="ico">${ico}</span><div><b>${titulo}</b><p>${texto}</p></div></div>`;
+    `<div class="smx-aviso ${clase}" id="${id}" role="status"><span class="ico">${ico}</span><div><b>${smxEsc(titulo)}</b><p>${texto}</p></div></div>`;
   const AVISO_CERRADO = ['🕓', 'Ahora no se pueden programar clases',
     'Los sábados desde las 4:00 p. m. y los domingos Smart no recibe programaciones. Podrás programar desde el lunes.'];
   // Barra con título y ✕ que presiona el "Regresar" original de Smart
   function barraCerrar(titulo, btnRegresar, clic) {
     const bar = document.createElement('div');
     bar.className = 'smx-bar';
-    bar.innerHTML = `<span>${titulo}</span><button type="button" aria-label="Cerrar" title="Cerrar">✕</button>`;
+    smxHTML(bar, `<span>${smxEsc(titulo)}</span><button type="button" aria-label="Cerrar" title="Cerrar">✕</button>`);
     bar.querySelector('button').addEventListener('click', () => {
       if (btnRegresar) clic(btnRegresar); else smxFallo('no encontré el botón Regresar');
     });
@@ -529,7 +541,7 @@ function smxPrincipal() {
         caja = document.createElement('div');
         caja.className = 'smx-mload';
         caja.setAttribute('role', 'status');
-        caja.innerHTML = '<div class="smx-spin2"></div><p></p><small>Un momento, por favor.</small>';
+        smxHTML(caja, '<div class="smx-spin2"></div><p></p><small>Un momento, por favor.</small>');
         document.body.appendChild(caja);
       }
       caja.querySelector('p').textContent = texto || 'Cargando…';
@@ -625,25 +637,25 @@ function smxPrincipal() {
       `);
       const p = document.createElement('div');
       p.id = 'smxReservaPanel';
-      p.innerHTML = `
+      smxHTML(p, `
         <div class="smx-rp" role="dialog" aria-label="Clase programada">
           <div class="smx-rp-ok">✓</div>
           <h3>${r.examen === 'quiz' ? '¡Quiz programado!' : r.examen ? '¡Examen programado!' : '¡Clase programada!'}</h3>
-          <p><b>${r.clase || 'Tu clase'}</b><br>${fechaTxt[0].toUpperCase() + fechaTxt.slice(1)} · ${h12(r.ini)} – ${h12(r.fin)}<br>Sede ${r.sede}</p>
+          <p><b>${smxEsc(r.clase || 'Tu clase')}</b><br>${fechaTxt[0].toUpperCase() + fechaTxt.slice(1)} · ${h12(r.ini)} – ${h12(r.fin)}<br>Sede ${smxEsc(r.sede)}</p>
           <div class="smx-rp-sec">Agregar a tu calendario</div>
           <div class="smx-rp-row">
-            <a class="prim" href="${gcal}" target="_blank" rel="noopener">📅 Google Calendar</a>
-            <a href="${icsUrl}" download="clase-smart.ics">🗓️ Otro calendario</a>
+            <a class="prim" href="${smxEsc(gcal)}" target="_blank" rel="noopener">📅 Google Calendar</a>
+            <a href="${smxEsc(icsUrl)}" download="clase-smart.ics">🗓️ Otro calendario</a>
           </div>
           ${r.online ? '' : `
           <div class="smx-rp-sec">Cómo llegar</div>
           <div class="smx-rp-row">
-            <a href="${gmaps}" target="_blank" rel="noopener">🗺️ Google Maps</a>
-            <a href="${waze}" target="_blank" rel="noopener">🚗 Waze</a>
+            <a href="${smxEsc(gmaps)}" target="_blank" rel="noopener">🗺️ Google Maps</a>
+            <a href="${smxEsc(waze)}" target="_blank" rel="noopener">🚗 Waze</a>
             <button type="button" class="full" id="smxCopiarDir">📋 Copiar destino (para Didi o taxi)</button>
           </div>`}
           <button type="button" class="cerrar" id="smxCerrarPanel">Listo</button>
-        </div>`;
+        </div>`);
       document.body.appendChild(p);
       p.querySelector('#smxCerrarPanel').addEventListener('click', () => p.remove());
       p.addEventListener('click', e => { if (e.target === p) p.remove(); });
@@ -711,14 +723,14 @@ function smxPrincipal() {
       if (/^https?:\/\//i.test(enlace)) {
         const p = document.createElement('p');
         p.className = 'smx-info-link';
-        p.innerHTML = 'Más información: <a target="_blank" rel="noopener"></a>';
+        smxHTML(p, 'Más información: <a target="_blank" rel="noopener"></a>');
         p.querySelector('a').href = enlace; p.querySelector('a').textContent = enlace;
         cuerpo.appendChild(p);
       }
       cont.appendChild(cuerpo);
       const pie = document.createElement('div');
       pie.className = 'smx-info-pie';
-      pie.innerHTML = '<button type="button" class="smx-info-ok">Continuar</button>';
+      smxHTML(pie, '<button type="button" class="smx-info-ok">Continuar</button>');
       pie.querySelector('button').addEventListener('click', () => {
         if (regresar) clicReal(regresar); else smxFallo('no encontré el botón Regresar del aviso');
       });
@@ -780,9 +792,9 @@ function smxPrincipal() {
       const banner = $id('IMAGE4')?.getAttribute('src') || 'Resources/Encabezado.jpg';
       const caja = document.createElement('div');
       caja.className = 'smx-login';
-      caja.innerHTML = `
+      smxHTML(caja, `
         <div class="smx-lg">
-          <div class="smx-lg-top"><img src="${banner}" alt="Academia de Idiomas Smart"></div>
+          <div class="smx-lg-top"><img src="${smxEsc(banner)}" alt="Academia de Idiomas Smart"></div>
           <div class="smx-lg-cuerpo">
             <h1>Ingresa a Smart</h1>
             <p class="smx-lg-sub">Programa tus clases más rápido.</p>
@@ -794,7 +806,7 @@ function smxPrincipal() {
             <p class="smx-lg-nota">Modo Turbo es una herramienta independiente, no oficial de Smart.<br>
               Tu usuario y contraseña van directo a Smart.</p>
           </div>
-        </div>`;
+        </div>`);
       form.insertBefore(caja, form.firstChild);
       // Mover (no copiar) los controles reales de Smart a la tarjeta
       const mover = (id, destino) => { const el = $id(id); if (el) caja.querySelector('#' + destino).appendChild(el); };
@@ -1004,7 +1016,7 @@ function smxPrincipal() {
     /* ---------- Estructura ---------- */
     const root = document.createElement('div');
     root.className = 'smx-wrap';
-    root.innerHTML = `
+    smxHTML(root, `
       <div class="smx-cuerpo">
       <div id="smxAvisos"></div>
       <div class="smx-card">
@@ -1041,7 +1053,7 @@ function smxPrincipal() {
         <button type="button" class="smx-confirm" id="smxConfirm" disabled>Confirmar clase</button>
         <button type="button" class="smx-back" id="smxBack">Regresar</button>
       </div>
-      </div>`;
+      </div>`);
     root.insertBefore(barraCerrar('Elige sede, día y hora', btnRegresar, clicReal), root.firstChild);
     const tabla1 = document.getElementById('TABLE1');
     tabla1.parentNode.insertBefore(root, tabla1);
@@ -1063,12 +1075,12 @@ function smxPrincipal() {
       const esp = ok.filter(s => esEspecial(s.raw));
       const item = s => {
         const extra = esEspecial(s.raw) ? '' : [dirSede(s.raw), ciudadSede(s.raw)].filter(Boolean).join(' · ');
-        return `<div class="smx-opt${s.v === selSede.value ? ' sel' : ''}" data-v="${s.v}">${s.n}` +
-          (extra ? `<small>${extra}</small>` : '') + `</div>`;
+        return `<div class="smx-opt${s.v === selSede.value ? ' sel' : ''}" data-v="${smxEsc(s.v)}">${smxEsc(s.n)}` +
+          (extra ? `<small>${smxEsc(extra)}</small>` : '') + `</div>`;
       };
-      lista.innerHTML = (fis.map(item).join('') || '') +
+      smxHTML(lista, (fis.map(item).join('') || '') +
         (esp.length ? `<div class="smx-sep">Otras opciones</div>` + esp.map(item).join('') : '') ||
-        `<div class="smx-sep">Sin resultados</div>`;
+        `<div class="smx-sep">Sin resultados</div>`);
     }
     const abrir = () => { pintarLista(input.value === nombreSede(selSede.value) ? '' : input.value); lista.classList.add('open'); };
     const cerrar = () => { lista.classList.remove('open'); input.value = nombreSede(selSede.value); };
@@ -1089,7 +1101,7 @@ function smxPrincipal() {
       lista.classList.remove('open'); input.blur();
       if (v !== selSede.value) {
         console.log('[Smart UI] cambiar sede a', nombreSede(v));
-        $('smxHours').innerHTML = esqueletos(4, 'Buscando horarios…', true);
+        smxHTML($('smxHours'), esqueletos(4, 'Buscando horarios…', true));
         cambiar(selSede, v); // el sistema recarga días y horas
       }
       input.value = nombreSede(v);
@@ -1110,20 +1122,20 @@ function smxPrincipal() {
         html += avisoHTML('smxAvisoDia', '', '📅', 'La academia no abre domingos ni festivos',
           `Por eso no puedes elegir ${lista}.`);
       }
-      $('smxAvisos').innerHTML = html;
+      smxHTML($('smxAvisos'), html);
     }
 
     function pintarDias() {
       const hoy = ahora(); hoy.setHours(0, 0, 0, 0);
-      $('smxDays').innerHTML = [...selDia.options].map(o => {
+      smxHTML($('smxDays'), [...selDia.options].map(o => {
         const f = fechaDe(o.text);
         const dif = f ? Math.round((f - hoy) / 86400000) : null;
         const rel = dif === 0 ? 'Hoy' : dif === 1 ? 'Mañana' : (f ? `${f.getDate()} ${MESES[f.getMonth()].slice(0, 3)}` : '');
         const cerr = cerradoOpt(o);
-        return `<button type="button" class="smx-day${cerr ? ' off' : o.value === selDia.value ? ' sel' : ''}" data-v="${o.value}"` +
+        return `<button type="button" class="smx-day${cerr ? ' off' : o.value === selDia.value ? ' sel' : ''}" data-v="${smxEsc(o.value)}"` +
           `${cerr ? ` aria-disabled="true" title="${cerr}: la academia no abre"` : ''}>
-          <div class="d1">${f ? DIAS[f.getDay()] : ''}</div><div class="d2">${f ? f.getDate() : o.text}</div><div class="d3">${cerr ? (cerr === 'Festivo' ? 'Festivo' : 'Cerrado') : rel}</div></button>`;
-      }).join('') || '<div class="smx-empty">No hay días disponibles en esta sede.</div>';
+          <div class="d1">${f ? DIAS[f.getDay()] : ''}</div><div class="d2">${f ? f.getDate() : smxEsc(o.text)}</div><div class="d3">${cerr ? (cerr === 'Festivo' ? 'Festivo' : 'Cerrado') : rel}</div></button>`;
+      }).join('') || '<div class="smx-empty">No hay días disponibles en esta sede.</div>');
     }
     // Si Smart trae elegido un día cerrado y hay otro abierto, nos pasamos al abierto (una vez)
     function evitarDiaCerrado() {
@@ -1133,7 +1145,7 @@ function smxPrincipal() {
       if (!abierto || Date.now() - ultimo < 5000) return false;
       sessionStorage.setItem('smxDiaAplicado', String(Date.now()));
       console.log('[Smart UI] día cerrado; paso a', abierto.text);
-      $('smxHours').innerHTML = esqueletos(4, 'Buscando horarios…', true);
+      smxHTML($('smxHours'), esqueletos(4, 'Buscando horarios…', true));
       cambiar(selDia, abierto.value);
       return true;
     }
@@ -1144,7 +1156,7 @@ function smxPrincipal() {
         if (av) { av.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); av.animate?.([{ transform: 'scale(1.02)' }, { transform: 'none' }], 300); }
         return;
       }
-      $('smxHours').innerHTML = esqueletos(4, 'Buscando horarios…', true);
+      smxHTML($('smxHours'), esqueletos(4, 'Buscando horarios…', true));
       cambiar(selDia, b.dataset.v);
       pintarTodo();
     });
@@ -1165,11 +1177,11 @@ function smxPrincipal() {
         : 'Hora';
       const cerr = diaElegidoCerrado();
       if (cerr) {
-        $('smxHours').innerHTML = `<div class="smx-empty">${cerr === 'Festivo' ? 'Es festivo' : 'Es domingo'}: la academia no abre. Elige otro día.</div>`;
+        smxHTML($('smxHours'), `<div class="smx-empty">${cerr === 'Festivo' ? 'Es festivo' : 'Es domingo'}: la academia no abre. Elige otro día.</div>`);
         horaElegida = null; $('smxTagHora').hidden = true; return;
       }
       if (!rows.length) {
-        $('smxHours').innerHTML = '<div class="smx-empty">No hay horarios disponibles para este día.</div>';
+        smxHTML($('smxHours'), '<div class="smx-empty">No hay horarios disponibles para este día.</div>');
         horaElegida = null; $('smxTagHora').hidden = true; return;
       }
       // Si nada elegido todavía, proponer la hora habitual
@@ -1178,11 +1190,11 @@ function smxPrincipal() {
         horaElegida = hab ? hab.dataset.gxrow : null;
         if (hab) seleccionarFila(hab);
       }
-      $('smxHours').innerHTML = rows.map(r => {
+      smxHTML($('smxHours'), rows.map(r => {
         const ini = txt(r, 2), fin = txt(r, 3), id = r.dataset.gxrow;
-        return `<button type="button" class="smx-hour${id === horaElegida ? ' sel' : ''}" data-v="${id}">
-          <b>${hora12(ini)}</b>${ini === habitual ? '<span class="hab">Habitual</span><br>' : ''}<small>hasta ${hora12(fin)}</small></button>`;
-      }).join('');
+        return `<button type="button" class="smx-hour${id === horaElegida ? ' sel' : ''}" data-v="${smxEsc(id)}">
+          <b>${smxEsc(hora12(ini))}</b>${ini === habitual ? '<span class="hab">Habitual</span><br>' : ''}<small>hasta ${smxEsc(hora12(fin))}</small></button>`;
+      }).join(''));
       const hr = rows.find(r => r.dataset.gxrow === horaElegida);
       $('smxTagHora').hidden = !(hr && txt(hr, 2) === habitual);
     }
@@ -1222,7 +1234,7 @@ function smxPrincipal() {
       const cajaDir = $('smxSedeDir');
       if (rawSede && !esEspecial(rawSede)) {
         const dir = dirSede(rawSede), ciudad = ciudadSede(rawSede);
-        cajaDir.innerHTML = `<span class="pin">📍</span><div><b></b><span class="det"></span> <a target="_blank" rel="noopener">Ver en el mapa ↗</a></div>`;
+        smxHTML(cajaDir, `<span class="pin">📍</span><div><b></b><span class="det"></span> <a target="_blank" rel="noopener">Ver en el mapa ↗</a></div>`);
         cajaDir.querySelector('b').textContent = dir || `Sede ${nombreSede(selSede.value)}`;
         cajaDir.querySelector('.det').textContent = ciudad ? ciudad + ' ·' : '';
         cajaDir.querySelector('a').href = mapaSede(rawSede);
@@ -1481,7 +1493,7 @@ function smxPrincipal() {
     // Construye la tarjeta con el select
     const card = document.createElement('div');
     card.className = 'smx-card';
-    card.innerHTML = `
+    smxHTML(card, `
       <div class="smx-head">
         <span class="smx-num">1</span>
         <span class="smx-title">¿Qué clase vas a tomar?</span>
@@ -1489,7 +1501,7 @@ function smxPrincipal() {
       </div>
       <div id="smxAvisos"></div>
       <div class="smx-clases" id="smxClase" role="radiogroup" aria-label="Clase"></div>
-      <div class="smx-hint">Elige la clase y luego presiona <b>Asignar</b>.</div>`;
+      <div class="smx-hint">Elige la clase y luego presiona <b>Asignar</b>.</div>`);
     gridDiv.parentNode.insertBefore(card, gridDiv);
 
     // Chips de filtro, estilo YouTube (reemplazan "Estado de las clases")
@@ -1499,17 +1511,17 @@ function smxPrincipal() {
     filtro.className = 'smx-filtro';
     filtro.setAttribute('role', 'group');
     filtro.setAttribute('aria-label', 'Filtrar por estado de las clases');
-    filtro.innerHTML = `<div class="smx-filtro-tit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>Estado de tus clases</div><div class="smx-chips"></div>`;
+    smxHTML(filtro, `<div class="smx-filtro-tit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>Estado de tus clases</div><div class="smx-chips"></div>`);
     const chips = filtro.querySelector('.smx-chips');
     card.parentNode.insertBefore(filtro, card);
     function pintarChips() {
       if (!sel) return;
       const vals = [...sel.options].map(o => o.value);
       const orden = ORDEN.filter(v => vals.includes(v)).concat(vals.filter(v => !ORDEN.includes(v)));
-      chips.innerHTML = orden.map(v => {
+      smxHTML(chips, orden.map(v => {
         const o = [...sel.options].find(x => x.value === v);
-        return `<button type="button" class="smx-chip${v === sel.value ? ' sel' : ''}" data-v="${v}">${ETIQUETAS[v] || o.text}</button>`;
-      }).join('');
+        return `<button type="button" class="smx-chip${v === sel.value ? ' sel' : ''}" data-v="${smxEsc(v)}">${smxEsc(ETIQUETAS[v] || o.text)}</button>`;
+      }).join(''));
     }
     chips.addEventListener('click', e => {
       const b = e.target.closest('.smx-chip');
@@ -1520,7 +1532,7 @@ function smxPrincipal() {
       const T2 = { '2': '¿Qué clase vas a tomar?', '3': 'Tus clases programadas', '1': 'Clases que ya tomaste', '0': 'Todas tus clases' };
       card.querySelector('.smx-title').textContent = T2[sel.value] || T2['0'];
       card.querySelector('.smx-tag').hidden = true;
-      lista.innerHTML = esqueletos(3);
+      smxHTML(lista, esqueletos(3));
     });
     pintarChips();
     const lista = card.querySelector('#smxClase');
@@ -1658,7 +1670,7 @@ function smxPrincipal() {
       if (res.tsProg && Date.now() - res.tsProg < 2 * 60000) return;   // recién revisado
       sondeando = true;
       sessionStorage.setItem('smxFiltro', String(Date.now()));
-      lista.innerHTML = esqueletos(3, 'Revisando tus clases…');
+      smxHTML(lista, esqueletos(3, 'Revisando tus clases…'));
       try {
         await cambiarFiltro('3');
         guardarResumen(filasGrid());
@@ -1718,11 +1730,11 @@ function smxPrincipal() {
 
       const examen = tr => ES_QUIZ(texto(tr, 5)) ? tipoExamen(texto(tr, 5)) : '';
       const ETI_EX = { quiz: 'QUIZ', examen: 'EXAMEN' };
-      if (soloVer) lista.innerHTML = filas.map(tr =>
-        `<div class="smx-clase ver"><span class="txt"><b>${nombres[tr.dataset.gxrow]}</b>` +
+      if (soloVer) smxHTML(lista, filas.map(tr =>
+        `<div class="smx-clase ver"><span class="txt"><b>${smxEsc(nombres[tr.dataset.gxrow])}</b>` +
         `<small>${examen(tr) === 'quiz' ? 'Quiz · ' : examen(tr) ? 'Examen · ' : ''}N.º ${parseInt(texto(tr, 4), 10)} en tu plan</small></span><span class="ok">✓ Tomada</span></div>`
-      ).join('') || '<div class="smx-vacio">Todavía no tienes clases tomadas.</div>';
-      else lista.innerHTML = filas.map(tr => {
+      ).join('') || '<div class="smx-vacio">Todavía no tienes clases tomadas.</div>');
+      else smxHTML(lista, filas.map(tr => {
         const id = tr.dataset.gxrow, bloq = bloqueadas.has(id);
         const nro = parseInt(texto(tr, 4), 10), estado = texto(tr, 10);
         const ex = examen(tr);
@@ -1733,14 +1745,14 @@ function smxPrincipal() {
           det = textoFaltan(clasesAntesDe({ nro }, pendNros, rs.programadas)) + ` · N.º ${nro}`;
         }
         const sig = id === primeraPendiente && soloPend ? '<span class="sig">Siguiente</span>' : '';
-        const attrs = `data-v="${id}" role="radio" aria-checked="${id === elegida}"${bloq ? ' aria-disabled="true"' : ''}`;
+        const attrs = `data-v="${smxEsc(id)}" role="radio" aria-checked="${id === elegida}"${bloq ? ' aria-disabled="true"' : ''}`;
         const cls = bloq ? ' off' : id === elegida ? ' sel' : '';
         if (ex) return `<button type="button" class="smx-clase examen${cls}" ${attrs}>
           <span class="ico">${ICO_QUIZ}</span><span class="txt"><small class="eti">${ETI_EX[ex]} · META DEL NIVEL</small>
-          <b>${nombres[id]}</b><small>${det}</small></span>${sig}<span class="radio"></span></button>`;
+          <b>${smxEsc(nombres[id])}</b><small>${smxEsc(det)}</small></span>${sig}<span class="radio"></span></button>`;
         return `<button type="button" class="smx-clase${cls}" ${attrs}>
-          <span class="radio"></span><span class="txt"><b>${nombres[id]}</b><small>${det}</small></span>${sig}</button>`;
-      }).join('') || '<div class="smx-vacio">No hay clases para mostrar.</div>';
+          <span class="radio"></span><span class="txt"><b>${smxEsc(nombres[id])}</b><small>${smxEsc(det)}</small></span>${sig}</button>`;
+      }).join('') || '<div class="smx-vacio">No hay clases para mostrar.</div>');
       lista.setAttribute('role', soloVer ? 'list' : 'radiogroup');
 
       // Avisos: cierre de fin de semana y quiz pendiente
@@ -1749,7 +1761,7 @@ function smxPrincipal() {
       if (soloPend && quizPrimero) avisos += avisoHTML('smxAvisoQuiz', 'alto', '📝',
         `Te toca presentar el ${nombreQuiz}`,
         'Elígelo abajo y presiona <b>Asignar</b> para agendarlo. Smart no deja programar más clases hasta que aparezca como <b>Tomado</b>.');
-      card.querySelector('#smxAvisos').innerHTML = avisos;
+      smxHTML(card.querySelector('#smxAvisos'), avisos);
 
       if (elegida) seleccionarFila(elegida);
       tag.hidden = !(soloPend && elegida && elegida === primeraPendiente);
@@ -1987,10 +1999,10 @@ function smxPrincipal() {
         document.getElementById('smxElegirPlan')?.remove();
         const m = document.createElement('div');
         m.id = 'smxElegirPlan';
-        m.innerHTML = `<div class="smx-ep" role="dialog" aria-label="¿Qué idioma vas a programar?">
+        smxHTML(m, `<div class="smx-ep" role="dialog" aria-label="¿Qué idioma vas a programar?">
           <h3>¿Qué vas a programar?</h3>
-          ${planes.map((p, i) => `<button type="button" data-i="${i}"><b>${p.idioma}</b><small>${p.cod}${p.desc ? ' · ' + p.desc : ''}</small></button>`).join('')}
-          <button type="button" class="cancelar">Cancelar</button></div>`;
+          ${planes.map((p, i) => `<button type="button" data-i="${i}"><b>${smxEsc(p.idioma)}</b><small>${smxEsc(p.cod + (p.desc ? ' · ' + p.desc : ''))}</small></button>`).join('')}
+          <button type="button" class="cancelar">Cancelar</button></div>`);
         document.body.appendChild(m);
         m.addEventListener('click', e => {
           const b = e.target.closest('button');
@@ -2048,28 +2060,28 @@ function smxPrincipal() {
       const banner = $id('IMAGE1')?.getAttribute('src') || '';
       const iniciales = ((palabras[2] || palabras[0] || '')[0] || '') + ((palabras[0] || '')[0] || '');
       const corto = [palabras[2] || '', palabras[0] || ''].filter(Boolean).map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
-      home.innerHTML = `
+      smxHTML(home, `
         <aside class="smx-side">
-          <div class="smx-side-logo">${banner ? `<img src="${banner}" alt="Academia de Idiomas Smart">` : ''}</div>
+          <div class="smx-side-logo">${banner ? `<img src="${smxEsc(banner)}" alt="Academia de Idiomas Smart">` : ''}</div>
           <nav>
             <button type="button" class="act">${ICO.casa}Inicio</button>
             <button type="button" id="smxNavProg">${ICO.prog}Programar clase</button>
             <button type="button" id="smxNavHor">${ICO.reloj}Mi horario</button>
             <button type="button" id="smxNavPlan">${ICO.libro}Plan de estudios</button>
           </nav>
-          <div class="smx-side-user"><span class="av">${iniciales.toUpperCase()}</span>
-            <div><b>${corto}</b><button type="button" id="smxNavMenu">Menú de Smart</button></div>
+          <div class="smx-side-user"><span class="av">${smxEsc(iniciales.toUpperCase())}</span>
+            <div><b>${smxEsc(corto)}</b><button type="button" id="smxNavMenu">Menú de Smart</button></div>
             <button type="button" class="salir" id="smxNavSalir" title="Salir" aria-label="Salir">${ICO.salir}</button></div>
         </aside>
         <div class="smx-main">
         <div class="smx-top">
-          <div class="smx-logo">${banner ? `<img src="${banner}" alt="Academia de Idiomas Smart">` : ''}</div>
+          <div class="smx-logo">${banner ? `<img src="${smxEsc(banner)}" alt="Academia de Idiomas Smart">` : ''}</div>
           <div class="smx-iconos">
             <button type="button" class="smx-ib" id="smxCasa" title="Página principal" aria-label="Página principal">${ICO.casa}</button>
             <button type="button" class="smx-ib" id="smxSalir" title="Salir" aria-label="Salir">${ICO.salir}</button>
           </div>
         </div>
-        <div class="smx-saludo"><h1>Hola, ${nombres || 'bienvenido'} 👋</h1>${documento ? `<p>Documento ${documento}</p>` : ''}</div>
+        <div class="smx-saludo"><h1>Hola, ${smxEsc(nombres || 'bienvenido')} 👋</h1>${documento ? `<p>Documento ${smxEsc(documento)}</p>` : ''}</div>
         <div class="smx-hc flota" id="smxProxima"></div>
         <div id="smxExamen"></div>
         <div class="smx-acc">
@@ -2078,10 +2090,10 @@ function smxPrincipal() {
           <button type="button" class="smx-a" id="smxAccPlan"><span style="background:#eef5d9;color:#4d6b12">${ICO.libro}</span>Plan de estudios</button>
         </div>
         ${niveles.length ? `<div class="smx-hc"><div class="smx-hc-cab"><h3 style="margin:0;font-size:17px">Tu plan</h3>
-          <span style="font-size:12px;color:#6b7280">${idiomaDe(codPlan, descPlan)} · ${codPlan}${horas ? ` · ${horas} h` : ''}</span></div>
+          <span style="font-size:12px;color:#6b7280">${smxEsc(idiomaDe(codPlan, descPlan) + ' · ' + codPlan + (horas ? ' · ' + horas + ' h' : ''))}</span></div>
           <div class="smx-plan-niv" id="smxNiveles"></div></div>` : ''}
         <div id="smxPorProg"></div>
-        </div>`;
+        </div>`);
       const volver = document.createElement('button');
       volver.type = 'button'; volver.className = 'smx-volver'; volver.textContent = '← Volver al inicio';
       volver.addEventListener('click', () => document.body.classList.remove('smx-orig'));
@@ -2131,30 +2143,30 @@ function smxPrincipal() {
           const f = aFecha(prox.fecha, prox.hora);
           const destino = destinoSede(prox.sede || '');
           const ini = prox.hora, fin = mas90(prox.hora);
-          caja.innerHTML = `
+          smxHTML(caja, `
             <div class="smx-hc-cab"><span class="smx-eti">Próxima clase</span><span class="smx-pill">${cuando(prox.fecha)}</span></div>
             <div class="smx-prox"><div class="smx-cal"><small>${DIAS3[f.getDay()]}</small><b>${f.getDate()}</b></div>
-              <div><h2>${h12(ini)} – ${h12(fin)}</h2><p>${prox.clase || 'Clase'}${prox.sede ? ` · Sede ${prox.sede}` : ''}</p></div></div>
+              <div><h2>${h12(ini)} – ${h12(fin)}</h2><p>${smxEsc((prox.clase || 'Clase') + (prox.sede ? ' · Sede ' + prox.sede : ''))}</p></div></div>
             <div class="smx-btns">
               <a class="smx-b prim" href="https://www.google.com/maps/dir/?api=1&destination=${enc(destino)}" target="_blank" rel="noopener">Cómo llegar</a>
               <button type="button" class="smx-b" data-a="prog">Ver mis clases</button>
-            </div>${futuras.length > 1 ? `<p class="smx-nota">Tienes ${futuras.length} clases programadas.</p>` : ''}`;
+            </div>${futuras.length > 1 ? `<p class="smx-nota">Tienes ${futuras.length} clases programadas.</p>` : ''}`);
         } else if (tom && tom.fecha) {
           const f = aFecha(tom.fecha, tom.hora);
-          caja.innerHTML = `
+          smxHTML(caja, `
             <div class="smx-hc-cab"><span class="smx-eti gris">Última clase tomada</span><span class="smx-pill verde">✓ ${cuando(tom.fecha)}</span></div>
             <div class="smx-prox"><div class="smx-cal gris"><small>${DIAS3[f.getDay()]}</small><b>${f.getDate()}</b></div>
-              <div><h2>${tom.clase || 'Clase'}</h2><p>${f.getDate()} de ${MESES[f.getMonth()]}${tom.sede ? ` · Sede ${tom.sede}` : ''}</p></div></div>
+              <div><h2>${smxEsc(tom.clase || 'Clase')}</h2><p>${f.getDate()} de ${MESES[f.getMonth()]}${smxEsc(tom.sede ? ' · Sede ' + tom.sede : '')}</p></div></div>
             <div class="smx-btns uno"><button type="button" class="smx-b prim" data-a="prog">+ Programar la siguiente</button></div>
-            <p class="smx-nota">No tienes clases programadas.</p>`;
+            <p class="smx-nota">No tienes clases programadas.</p>`);
         } else {
-          caja.innerHTML = `
+          smxHTML(caja, `
             <div class="smx-hc-cab"><span class="smx-eti">Tus clases</span></div>
             <div class="smx-prox"><div><h2>Programa tu próxima clase</h2>
               <p>Cuando abras <b>Programar</b>, revisamos tus clases y aquí verás la próxima.</p></div></div>
-            <div class="smx-btns uno"><button type="button" class="smx-b prim" data-a="prog">+ Programar clase</button></div>`;
+            <div class="smx-btns uno"><button type="button" class="smx-b prim" data-a="prog">+ Programar clase</button></div>`);
         }
-        if (res.ts) caja.insertAdjacentHTML('beforeend', `<p class="smx-nota">Actualizado ${new Date(res.ts).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>`);
+        if (res.ts) smxHTMLAlFinal(caja, `<p class="smx-nota">Actualizado ${new Date(res.ts).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>`);
         caja.querySelectorAll('[data-a="prog"]').forEach(b => b.addEventListener('click', () => abrirProgramar(b)));
 
         // Próximo quiz/examen: cuántas clases faltan (o cuándo es, si ya está programado)
@@ -2189,26 +2201,26 @@ function smxPrincipal() {
               : `Te ${faltan === 1 ? 'falta 1 clase' : `faltan ${faltan} clases`} para presentarlo`;
           }
           const C = 188.5; // 2πr con r = 30
-          cajaEx.innerHTML = `<button type="button" class="smx-exa" data-a="prog">
+          smxHTML(cajaEx, `<button type="button" class="smx-exa" data-a="prog">
             <span class="smx-anillo"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="#fff" stroke="#f6d5d6" stroke-width="7"/>
               <circle cx="36" cy="36" r="30" fill="none" stroke="${ROJO}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(avance * C).toFixed(1)} ${C}"${avance ? '' : ' opacity="0"'}/></svg>
               <span class="c">${centro}</span></span>
-            <span class="t"><small class="eti">${etiqueta}</small><b>${ex.nombre}</b><span class="det">${det}</span></span>
-            <span class="flecha">›</span></button>`;
+            <span class="t"><small class="eti">${smxEsc(etiqueta)}</small><b>${smxEsc(ex.nombre)}</b><span class="det">${smxEsc(det)}</span></span>
+            <span class="flecha">›</span></button>`);
           cajaEx.querySelector('[data-a="prog"]').addEventListener('click', e => abrirProgramar(e.currentTarget));
-        } else cajaEx.innerHTML = '';
+        } else smxHTML(cajaEx, '');
 
         // Niveles del plan (el actual sale del nivel de la siguiente pendiente, p. ej. INGA2 → A2)
         const nivAct = ((res.nivel || '').match(/([A-C][12])$/i) || [])[1];
         const nv = $h('smxNiveles');
-        if (nv) nv.innerHTML = niveles.map(x => `<div class="smx-niv${x === (nivAct || '').toUpperCase() ? ' act' : ''}">${x}</div>`).join('');
+        if (nv) smxHTML(nv, niveles.map(x => `<div class="smx-niv${x === (nivAct || '').toUpperCase() ? ' act' : ''}">${smxEsc(x)}</div>`).join(''));
 
         // Por programar
         const pend = (res.pendientes || []).filter(p => p.examen || /^Clase \d+/i.test(p.desc)).slice(0, 3);
-        $h('smxPorProg').innerHTML = pend.length ? `
+        smxHTML($h('smxPorProg'), pend.length ? `
           <div class="smx-sec"><h3>Por programar</h3><button type="button" data-a="prog">Ver todas</button></div>
           ${pend.map(p => `<button type="button" class="smx-item${p.examen ? ' examen' : ''}" data-a="prog"><span class="n">${p.examen ? ICO_QUIZ : p.nro}</span>
-            <span class="t"><b>${p.desc}</b><small>${p.examen === 'quiz' ? 'Quiz · sin programar' : p.examen ? 'Examen · sin programar' : 'Sin programar'}</small></span><span class="flecha">›</span></button>`).join('')}` : '';
+            <span class="t"><b>${smxEsc(p.desc)}</b><small>${p.examen === 'quiz' ? 'Quiz · sin programar' : p.examen ? 'Examen · sin programar' : 'Sin programar'}</small></span><span class="flecha">›</span></button>`).join('')}` : '');
         $h('smxPorProg').querySelectorAll('[data-a="prog"]').forEach(b => b.addEventListener('click', () => abrirProgramar(b)));
       }
       const pintarSeguro = smxSeguro(pintarInicio, 'al pintar el inicio');
@@ -2226,8 +2238,8 @@ function smxPrincipal() {
         const carga = document.createElement('div');
         carga.className = 'smx-carga';
         carga.setAttribute('role', 'status');
-        carga.innerHTML = `${banner ? `<img src="${banner}" alt="Smart">` : ''}<div class="smx-spin"></div>
-          <p>${nombres ? `Hola, ${nombres.split(' ')[0]}. ` : ''}Estamos trayendo tus clases…</p><small>Esto tarda unos segundos.</small>`;
+        smxHTML(carga, `${banner ? `<img src="${smxEsc(banner)}" alt="Smart">` : ''}<div class="smx-spin"></div>
+          <p>${nombres ? `Hola, ${smxEsc(nombres.split(' ')[0])}. ` : ''}Estamos trayendo tus clases…</p><small>Esto tarda unos segundos.</small>`);
         document.body.appendChild(carga);
         document.body.classList.add('smx-cargando');
         let listo = false;

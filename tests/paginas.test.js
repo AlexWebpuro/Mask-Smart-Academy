@@ -496,3 +496,16 @@ test('Inicio (wv0527): el anillo muestra cuántas clases llevas desde el último
   assert.strictEqual(arco.getAttribute('stroke-dasharray'), '141.4 188.5', '3/4 del anillo');
   assert.deepStrictEqual(JSON.parse(w.localStorage.getItem('smxResumen')).tramo, { nro: 141, total: 4 });
 });
+
+test('Texto de Smart con etiquetas HTML se muestra como texto, sin ejecutarse', async () => {
+  const w = cargar('wv0613-programar.html', 'wv0613.aspx');
+  // Simula una descripción de clase "maliciosa" en la tabla de Smart
+  const celda = w.document.querySelector('#Grid1ContainerTbl tbody tr td[data-colindex="5"] span');
+  celda.textContent = '2. CLASE 99 <img src=x onerror="window.__hack=1">';
+  correr(w);
+  await esperar(400);
+  const d = w.document;
+  assert.strictEqual(d.querySelector('.smx-card img[src="x"], .smx-clase img'), null, 'no se crea ninguna imagen');
+  assert.strictEqual(w.__hack, undefined);
+  assert.ok([...d.querySelectorAll('.smx-clase b')].some(b => b.textContent.includes('<img')), 'se ve como texto');
+});

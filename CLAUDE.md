@@ -65,6 +65,12 @@ Ojo: en `wv0614a` hay **dos** elementos con id `vDIA` (un select y un input esco
 - `ES_CLASE` acepta "Clase N" y equivalentes (Class, Lesson, Leçon, Lezione, Aula, Lektion).
   Aún no hemos visto el HTML real de un plan que no sea de inglés: confirmar cuando haya uno.
 
+### HTML seguro (requisito de Firefox Add-ons)
+**Nunca** asignes `innerHTML`/`insertAdjacentHTML` directamente: usa `smxHTML(el, html)` o
+`smxHTMLAlFinal(el, html)` (DOMParser + `replaceChildren`). Todo texto que venga de Smart o de
+`localStorage` (nombres, sedes, clases, documento, src de imágenes) va con `smxEsc()` dentro de la
+plantilla. `npx web-ext lint --source-dir extension` debe dar 0 errores y 0 advertencias.
+
 ### Enlaces externos
 Todo enlace `http(s)` a otro dominio (Maps, Waze, Google Calendar…) se abre en una pestaña nueva:
 un manejador de `click` en `window` (fase de captura) hace `window.open(href, '_blank')` y, si el
@@ -145,7 +151,8 @@ HTML del celular usa `node tools/leer-celular.js` (borra `data-gxoldvalue`, los 
 ## Pendientes / ideas
 
 - **Extensión de Firefox**: lista en `extension/` (Manifest V3, `world: "MAIN"` para ver `window.gx`,
-  Firefox ≥ 128 y Android). `bash tools/empaquetar-extension.sh` → `dist/turbo-smart-<versión>.zip`
+  Firefox ≥ 140 y Android ≥ 142, por `data_collection_permissions`). El empaquetado quita las líneas
+  `@updateURL`/`@downloadURL` y Google Fonts (la extensión no hace peticiones a terceros). `bash tools/empaquetar-extension.sh` → `dist/turbo-smart-<versión>.zip`
   (copia el script y sincroniza la versión). **Enviada a addons.mozilla.org el 14 dic 2026** como
   "Modo Turbo para clases Smart" (v0.28.2), en revisión. Ícono: isotipo de Alex Monroy en rojo
   (`extension/iconos/icono.svg`; el PNG de 128 px para la ficha sale con `magick`). Las versiones
